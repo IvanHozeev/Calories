@@ -197,10 +197,10 @@ struct RubberRing: View, Animatable {
             .accessibilityHidden(true)
     }
 
-    /// Тонкий объём — тот же рецепт, что у картинки знака (`Tools/IconRender/rubber.html`),
-    /// у кольца дня (`RubberArcs`) и у полосок макросов (`RubberCapsule`): почти ровный
-    /// цвет, блик по верху, четыре копии толщины, короткая мягкая тень. Числа — в единицах
-    /// картинки 1024.
+    /// Объём — те же числа, что у картинки знака (`Tools/IconRender/rubber.html`): почти
+    /// ровный цвет, блик по верху, одиннадцать копий толщины, мягкая тень. Глубже, чем у
+    /// кольца дня и полосок макросов: знак — предмет, а те — индикаторы внутри интерфейса.
+    /// Числа — в единицах картинки 1024.
     private func draw(_ context: inout GraphicsContext, size: CGSize) {
         let u = size.width / 1024
         let scale = 1.02
@@ -219,28 +219,28 @@ struct RubberRing: View, Animatable {
 
         // Тень под знаком: короткая и мягкая.
         context.drawLayer { layer in
-            layer.addFilter(.blur(radius: 20 * u))
+            layer.addFilter(.blur(radius: 24 * u))
             let shadow = dark ? Color.black.opacity(0.7) : Color(red: 70 / 255, green: 55 / 255, blue: 40 / 255).opacity(0.42)
             for piece in Self.pieces {
-                layer.stroke(path(piece, dx: 5 * u, dy: 15 * u), with: .color(shadow), style: style)
+                layer.stroke(path(piece, dx: 14 * u, dy: 30 * u), with: .color(shadow), style: style)
             }
         }
 
-        // Толщина: четыре копии вправо-вниз, каждая темнее лица. Сдвиг не зависит от
+        // Толщина: одиннадцать копий вправо-вниз, каждая темнее лица. Сдвиг не зависит от
         // поворота: взгляд на предмет не меняется.
-        for k in stride(from: 4, through: 1, by: -1) {
+        for k in stride(from: 11, through: 1, by: -1) {
             for piece in Self.pieces {
-                context.stroke(path(piece, dx: CGFloat(k) * 1.49 * u, dy: CGFloat(k) * 2.73 * u),
-                               with: .color(piece.colour.mix(with: .black, by: 0.30)), style: style)
+                context.stroke(path(piece, dx: CGFloat(k) * 1.6 * u, dy: CGFloat(k) * 2.4 * u),
+                               with: .color(piece.colour.mix(with: .black, by: 0.40)), style: style)
             }
         }
 
         // Лицо дуги: почти ровный цвет, вертикальный переход привязан к экрану, а не к дуге.
         let shading = { (piece: Piece) in
             GraphicsContext.Shading.linearGradient(
-                Gradient(stops: [.init(color: piece.colour.mix(with: .white, by: 0.12), location: 0),
+                Gradient(stops: [.init(color: piece.colour.mix(with: .white, by: 0.26), location: 0),
                                  .init(color: piece.colour, location: 0.5),
-                                 .init(color: piece.colour.mix(with: .black, by: 0.06), location: 1)]),
+                                 .init(color: piece.colour.mix(with: .black, by: 0.14), location: 1)]),
                 startPoint: CGPoint(x: (512 - 130) * u, y: (512 - 330) * u),
                 endPoint: CGPoint(x: (512 + 130) * u, y: (512 + 330) * u))
         }
@@ -253,19 +253,19 @@ struct RubberRing: View, Animatable {
             let big = CGRect(x: -64 * u, y: -64 * u, width: 1152 * u, height: 1152 * u)
             context.drawLayer { layer in
                 layer.clip(to: outline)
-                layer.addFilter(.blur(radius: 6.2 * u))
+                layer.addFilter(.blur(radius: 7 * u))
                 var inverse = Path()
                 inverse.addRect(big)
-                inverse.addPath(outline.offsetBy(dx: 0, dy: 6.8 * u))
-                layer.fill(inverse, with: .color(.white.opacity(0.38)), style: FillStyle(eoFill: true))
+                inverse.addPath(outline.offsetBy(dx: 0, dy: 8 * u))
+                layer.fill(inverse, with: .color(.white.opacity(0.48)), style: FillStyle(eoFill: true))
             }
             context.drawLayer { layer in
                 layer.clip(to: outline)
-                layer.addFilter(.blur(radius: 8.7 * u))
+                layer.addFilter(.blur(radius: 9 * u))
                 var inverse = Path()
                 inverse.addRect(big)
-                inverse.addPath(outline.offsetBy(dx: 0, dy: -8.7 * u))
-                layer.fill(inverse, with: .color(.black.opacity(0.14)), style: FillStyle(eoFill: true))
+                inverse.addPath(outline.offsetBy(dx: 0, dy: -11 * u))
+                layer.fill(inverse, with: .color(.black.opacity(0.22)), style: FillStyle(eoFill: true))
             }
         }
     }

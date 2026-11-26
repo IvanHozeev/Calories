@@ -11,12 +11,15 @@ svg { position: absolute; left: 0; top: 0; }
 <body>
 <div id="icon"><svg id="svg" width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"></svg></div>
 <script>
-// "Резина" for Calories, thin: the ring's three arcs, each a near-flat colour with a soft
-// highlight on top, a faint shade below, thickness from four darker copies shifted down-right
-// and a short soft shadow. The same recipe as the day ring (`RubberArcs`) and the macro bars
-// (`RubberCapsule`) in the app, in fractions of the arc width, so the icon, the ring and the
-// bars look like one material. The heavy version (sixteen copies, a long shadow) is in git
-// history before this one. The hash is "<concept>-<mode>": concept 1, 2 or 3; mode light or dark.
+// "Резина" for Calories: the ring's three arcs as solid rubber pieces lit from above - a face of
+// near-flat colour with a highlight on top and a shade below, thickness from eleven darker copies
+// shifted down-right, a soft shadow under the sign. Deeper than the day ring (`RubberArcs`) and the
+// macro bars (`RubberCapsule`) in the app, which use the same recipe at four copies: an icon is a
+// thing on a screen and should read as 3D at a glance, an indicator inside the interface should not
+// pull the screen towards it. The live splash ring (`RubberRing`) repeats these numbers. The hash is
+// "<concept>-<mode>": concept 1, 2 or 3; mode light, dark, tinted, mark or markdark. Lighter
+// variants (four and eight copies) and the first heavy one (sixteen copies, radial light) are in git
+// history.
 const [concept, mode] = (location.hash || '#1-light').slice(1).split('-');
 const svg = document.getElementById('svg');
 const NS = 'http://www.w3.org/2000/svg';
@@ -106,19 +109,19 @@ const inner = (name, dy, blur, color, opacity) => {
   el('feFlood', { 'flood-color': color, 'flood-opacity': opacity, result: name + 'f' }, f);
   el('feComposite', { in: name + 'f', in2: name + 'a', operator: 'in', result: name }, f);
 };
-inner('hl', 6.8, 6.2, '#FFFFFF', 0.38);
-inner('sh', -8.7, 8.7, '#000000', 0.14);
+inner('hl', 8, 7, '#FFFFFF', 0.48);
+inner('sh', -11, 9, '#000000', 0.22);
 const merge = el('feMerge', {}, f);
 ['SourceGraphic', 'hl', 'sh'].forEach((n) => el('feMergeNode', { in: n }, merge));
 
 const blurF = el('filter', { id: 'soft', filterUnits: 'userSpaceOnUse', x: -128, y: -128, width: 1280, height: 1280 }, defs);
-el('feGaussianBlur', { stdDeviation: 20 }, blurF);
+el('feGaussianBlur', { stdDeviation: 24 }, blurF);
 
 const stroke = (d, color, extra) => el('path', Object.assign({ d, fill: 'none', stroke: color,
   'stroke-width': WIDTH, 'stroke-linecap': 'round' }, extra || {}));
 
 // Shadow under the sign.
-const shadowGroup = el('g', { filter: 'url(#soft)', transform: 'translate(5 15)' });
+const shadowGroup = el('g', { filter: 'url(#soft)', transform: 'translate(14 30)' });
 arcs.forEach((a) => stroke(a.d, shadow, {}).setAttribute('stroke', shadow));
 shadowGroup.append(...Array.from(svg.querySelectorAll('path')).slice(-arcs.length));
 
@@ -133,10 +136,10 @@ const ball = (() => {
 })();
 
 // Thickness: sixteen copies, each a step further down-right and darker.
-for (let k = 4; k >= 1; k--) {
-  const g = el('g', { transform: 'translate(' + (k * 1.49) + ' ' + (k * 2.73) + ')' });
+for (let k = 11; k >= 1; k--) {
+  const g = el('g', { transform: 'translate(' + (k * 1.6) + ' ' + (k * 2.4) + ')' });
   arcs.forEach((a) => {
-    const p = stroke(a.d, mix(colors[a.id], '#000000', 0.30));
+    const p = stroke(a.d, mix(colors[a.id], '#000000', 0.4));
     g.appendChild(p);
   });
   if (ball) {
@@ -152,9 +155,9 @@ arcs.forEach((a) => {
   const x0 = b.x - WIDTH / 2, y0 = b.y - WIDTH / 2, w = b.width + WIDTH, h = b.height + WIDTH;
   const g = el('linearGradient', { id: 'g-' + a.id, gradientUnits: 'userSpaceOnUse',
     x1: 512 - 130, y1: 512 - 330, x2: 512 + 130, y2: 512 + 330 }, defs);
-  el('stop', { offset: 0, 'stop-color': mix(c, '#FFFFFF', 0.12) }, g);
+  el('stop', { offset: 0, 'stop-color': mix(c, '#FFFFFF', 0.26) }, g);
   el('stop', { offset: 0.5, 'stop-color': c }, g);
-  el('stop', { offset: 1, 'stop-color': mix(c, '#000000', 0.06) }, g);
+  el('stop', { offset: 1, 'stop-color': mix(c, '#000000', 0.14) }, g);
   path.setAttribute('stroke', 'url(#g-' + a.id + ')');
   path.setAttribute('filter', 'url(#rubber)');
 });

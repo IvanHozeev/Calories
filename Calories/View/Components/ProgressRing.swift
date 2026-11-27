@@ -252,47 +252,55 @@ struct ProgressRing: View {
     /// дуг считаются от него, иначе на большем круге знак расползается.
     private func ring(side: CGFloat) -> some View {
         let lineWidth = miniature.map { $0 * Self.strokeShare } ?? side * Self.widthToSize
-        return ZStack {
-            // Дуги — своей вьюхой, и это не про порядок в файле.
-            //
-            // Пока список тянут вниз, угол меняется на каждом кадре, и тело
-            // кольца пересчитывалось целиком: доли макросов, цвета, восемь дуг
-            // с градиентами. Вынесенные дуги получают те же самые доли и цвета,
-            // SwiftUI видит, что аргументы не изменились, и не перерисовывает
-            // их — поворачивается уже готовая картинка.
-            RingArcs(segments: segments(lineWidth: lineWidth, size: side), lineWidth: lineWidth,
-                     // Пустое кольцо — первое, что видит человек утром и в
-                     // новом приложении, и на чёрном три дуги по тринадцать
-                     // процентов цвета почти не читались: непонятно, что их
-                     // три и что они делят день. Пока ничего не съедено,
-                     // дорожки ярче; с первой записью — обычные.
-                     trackOpacity: consumed == 0 ? 0.30 : 0.20,
-                     volume: true,
-                     // Кольцо стоит повёрнутым на `rotation`; свет и толщина смотрят
-                     // вправо-вниз на экране, а не на кольце.
-                     lightTurn: -Self.rotation)
-                // Одним слоем: каждая дуга крутилась отдельно,
-                // и на обороте цвета размазывались друг по другу. Склеенное кольцо
-                // поворачивается как цельная картинка.
-                .compositingGroup()
-            .modifier(RefreshSpin(baseRotation: Self.rotation, pullAngle: pullAngle, spinTicket: spinTicket))
-            // Дуга доезжает до новой длины пружиной — на любое изменение
-            // съеденного, откуда бы оно ни пришло.
-            .animation(.spring(response: 0.65, dampingFraction: 0.85), value: consumed)
-            .animation(.spring(response: 0.65, dampingFraction: 0.85), value: macros)
-
-            if miniature == nil {
-                centerLabel(side: side)
-                    // Без своей анимации contentTransition ничего не делает, и
-                    // число подменялось за кадр, пока дуга ехала.
+        return Button(action: onOpen) {
+            ZStack {
+                // Дуги — своей вьюхой, и это не про порядок в файле.
+                //
+                // Пока список тянут вниз, угол меняется на каждом кадре, и тело
+                // кольца пересчитывалось целиком: доли макросов, цвета, восемь дуг
+                // с градиентами. Вынесенные дуги получают те же самые доли и цвета,
+                // SwiftUI видит, что аргументы не изменились, и не перерисовывает
+                // их — поворачивается уже готовая картинка.
+                RingArcs(segments: segments(lineWidth: lineWidth, size: side), lineWidth: lineWidth,
+                         // Пустое кольцо — первое, что видит человек утром и в
+                         // новом приложении, и на чёрном три дуги по тринадцать
+                         // процентов цвета почти не читались: непонятно, что их
+                         // три и что они делят день. Пока ничего не съедено,
+                         // дорожки ярче; с первой записью — обычные.
+                         trackOpacity: consumed == 0 ? 0.30 : 0.20,
+                         volume: true,
+                         // Кольцо стоит повёрнутым на `rotation`; свет и толщина смотрят
+                         // вправо-вниз на экране, а не на кольце.
+                         lightTurn: -Self.rotation)
+                    // Одним слоем: каждая дуга крутилась отдельно,
+                    // и на обороте цвета размазывались друг по другу. Склеенное кольцо
+                    // поворачивается как цельная картинка.
+                    .compositingGroup()
+                    .modifier(RefreshSpin(baseRotation: Self.rotation, pullAngle: pullAngle, spinTicket: spinTicket))
+                    // Дуга доезжает до новой длины пружиной — на любое изменение
+                    // съеденного, откуда бы оно ни пришло.
                     .animation(.spring(response: 0.65, dampingFraction: 0.85), value: consumed)
+                    .animation(.spring(response: 0.65, dampingFraction: 0.85), value: macros)
+
+                if miniature == nil {
+                    centerLabel(side: side)
+                        // Без своей анимации contentTransition ничего не делает, и
+                        // число подменялось за кадр, пока дуга ехала.
+                        .animation(.spring(response: 0.65, dampingFraction: 0.85), value: consumed)
+                }
             }
+            .frame(width: side, height: side)
+            // Размер кольца фиксирован, текст внутри масштабировать некуда.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .contentShape(Circle())
         }
-        .frame(width: side, height: side)
-        // Размер кольца фиксирован, текст внутри масштабировать некуда.
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .contentShape(Circle())
-        .onTapGesture(perform: onOpen)
+        // Настоящая кнопка, а не жест с нарисованным признаком.
+        //
+        // С `onTapGesture` и `accessibilityAddTraits` рамка элемента в
+        // иерархии оказывалась рамкой всей ячейки: тест на наезд кольца на
+        // подсказку видел пересечение там, где глазами его нет. У кнопки
+        // рамка — сама метка, то есть круг.
+        .buttonStyle(.plain)
         // Своей подписи нет намеренно: VoiceOver читает содержимое кольца
         // («Остаток 2183 из 2582 ккал»), и это точнее любой общей фразы.
         // А «Добавить еду» тут ещё и совпало бы с пунктом меню на плюсе.
@@ -300,7 +308,6 @@ struct ProgressRing: View {
         // и с тем же идентификатором их стало два. Тест брал первое попавшееся
         // и жал по тому, которого на экране нет.
         .accessibilityIdentifier(miniature == nil ? "addFromRing" : "")
-        .accessibilityAddTraits(.isButton)
     }
 
     /// Размер, на котором выверены шрифты внутри кольца. Всё остальное —

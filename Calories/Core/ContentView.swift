@@ -976,6 +976,7 @@ private extension ContentView {
             carbsTarget: store.carbsTarget,
             weighIns: weighIns,
             lastLoggedDay: lastLoggedDay,
+            intent: store.planIntent,
             wakeHour: hourOfDay(mealSchedule.wake),
             sleepHour: hourOfDay(mealSchedule.sleep)
         )

@@ -108,7 +108,7 @@ struct DayHintPickerTests {
     /// Плато и диет-брейк важнее перебора: перебор бывает сознательным.
     @Test func aPlateauAndADietBreakOutrankAnOverGoal() {
         let over = DayHint.from(.overGoal(percent: 120), now: now)
-        let plateau = DayHint.from(.weightPlateau(days: 14), now: now)
+        let plateau = DayHint.from(.weightPlateau(days: 14, direction: .losing), now: now)
         let dietBreak = DayHint.from(recovery: (.dietBreak, "Пора перерыв"), now: now)
         let result = DayHintPicker.pick(over + plateau + dietBreak, now: now, dismissed: [])
         #expect(result.main?.source == .recovery)
@@ -118,7 +118,7 @@ struct DayHintPickerTests {
     /// И в самом совете дня: из перебора и плато он выбирает плато, иначе
     /// плато не доходило бы до общей очереди вовсе.
     @Test func theDailyAdviceRanksAPlateauAboveAnOverGoal() {
-        #expect(DailyAdvice.weightPlateau(days: 14).priority > DailyAdvice.overGoal(percent: 120).priority)
+        #expect(DailyAdvice.weightPlateau(days: 14, direction: .losing).priority > DailyAdvice.overGoal(percent: 120).priority)
     }
 
     /// Пост (и сам день, и напоминание за 1–3 дня) и копия — выше перебора.

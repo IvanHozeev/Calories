@@ -16,7 +16,8 @@ import Foundation
             proteinTarget: 80,
             fatTarget: 60,
             carbsTarget: 250,
-            lastLoggedDay: yesterday
+            lastLoggedDay: yesterday,
+            intent: .cut,
         )
         #expect(advice == .onTarget, "Ожидался .onTarget, но получил \(advice)")
     }
@@ -29,7 +30,8 @@ import Foundation
             proteinTarget: nil,
             fatTarget: nil,
             carbsTarget: nil,
-            lastLoggedDay: nil
+            lastLoggedDay: nil,
+            intent: .cut,
         )
         if case .overGoal(let pct) = advice {
             #expect(pct == 20)
@@ -49,6 +51,7 @@ import Foundation
             fatTarget: nil,
             carbsTarget: nil,
             lastLoggedDay: nil,
+            intent: .cut,
             now: at(hour: 16)
         )
         if case .underGoal(let pct, let remaining) = advice {
@@ -69,6 +72,7 @@ import Foundation
             fatTarget: nil,
             carbsTarget: nil,
             lastLoggedDay: nil,
+            intent: .cut,
             now: at(hour: 10)
         )
         #expect(advice == .none, "Ожидалось молчание, получено \(advice)")
@@ -85,6 +89,7 @@ import Foundation
             fatTarget: nil,
             carbsTarget: nil,
             lastLoggedDay: nil,
+            intent: .cut,
             now: at(hour: 15)
         )
         #expect(advice == .none, "Ожидалось молчание, получено \(advice)")
@@ -99,6 +104,7 @@ import Foundation
             fatTarget: nil,
             carbsTarget: nil,
             lastLoggedDay: nil,
+            intent: .cut,
             now: at(hour: 22)
         )
         if case .underGoal(let pct, let remaining) = advice {
@@ -119,6 +125,7 @@ import Foundation
             fatTarget: nil,
             carbsTarget: nil,
             lastLoggedDay: nil,
+            intent: .cut,
             now: at(hour: 19)
         )
         #expect(advice == .noDinnerYet, "Ожидался noDinnerYet, получено \(advice)")
@@ -190,11 +197,12 @@ import Foundation
                              kg: kg)
     }
 
-    private func plateauAdvice(_ weighIns: [AdviceWeighIn]) -> DailyAdvice {
+    private func plateauAdvice(_ weighIns: [AdviceWeighIn],
+                               intent: PlanIntent = .cut) -> DailyAdvice {
         DailyAdviceEngine.advice(
             consumedToday: 2000, adaptedTodayGoal: 2000, macrosToday: .zero,
             proteinTarget: nil, fatTarget: nil, carbsTarget: nil,
-            weighIns: weighIns, lastLoggedDay: nil, now: at(hour: 12))
+            weighIns: weighIns, lastLoggedDay: nil, intent: intent, now: at(hour: 12))
     }
 
     /// Плато видно тому, кто взвешивается раз в неделю.
@@ -206,24 +214,48 @@ import Foundation
     @Test func weightPlateauIsSeenByAWeeklyWeigher() {
         let advice = plateauAdvice([weighIn(75.0, daysAgo: 14), weighIn(75.2, daysAgo: 7),
                                     weighIn(75.1, daysAgo: 0)])
-        #expect(advice == .weightPlateau(days: 14), "получено \(advice)")
+        #expect(advice == .weightPlateau(days: 14, direction: .losing), "получено \(advice)")
     }
 
     /// Двух недель по трём взвешиваниям за последние три дня нет.
     @Test func recentWeighInsDoNotClaimATwoWeekPlateau() {
         let advice = plateauAdvice([weighIn(75, daysAgo: 2), weighIn(75, daysAgo: 1), weighIn(75, daysAgo: 0)])
-        #expect(advice != .weightPlateau(days: 14), "срок в три дня выдан за две недели")
+        #expect(advice != .weightPlateau(days: 14, direction: .losing), "срок в три дня выдан за две недели")
     }
 
     @Test func twoWeighInsAreNotEnoughForAPlateau() {
         let advice = plateauAdvice([weighIn(75, daysAgo: 14), weighIn(75, daysAgo: 0)])
-        #expect(advice != .weightPlateau(days: 14))
+        #expect(advice != .weightPlateau(days: 14, direction: .losing))
     }
 
     @Test func aMovingWeightIsNotAPlateau() {
         let advice = plateauAdvice([weighIn(76.0, daysAgo: 14), weighIn(75.4, daysAgo: 7),
                                     weighIn(75.0, daysAgo: 0)])
-        #expect(advice != .weightPlateau(days: 14), "минус килограмм за две недели — не плато")
+        #expect(advice != .weightPlateau(days: 14, direction: .losing), "минус килограмм за две недели — не плато")
+    }
+
+    /// На поддержании ровный вес — цель, а не плато.
+    ///
+    /// Раньше совет не спрашивал режим и на поддержании говорил «пересмотри
+    /// дефицит», то есть советовал уйти от того, что человек как раз выполняет.
+    @Test func aFlatWeightOnMaintenanceIsNotAPlateau() {
+        let advice = plateauAdvice([weighIn(75.0, daysAgo: 14), weighIn(75.1, daysAgo: 7),
+                                    weighIn(75.0, daysAgo: 0)], intent: .maintenance)
+        #expect(advice == .onTarget, "на поддержании ровный вес — не повод менять норму, получено \(advice)")
+    }
+
+    /// На наборе тот же ровный вес — уже недобор, и совет говорит о наборе.
+    @Test func aFlatWeightOnABulkIsANotGain() {
+        let advice = plateauAdvice([weighIn(75.0, daysAgo: 14), weighIn(75.1, daysAgo: 7),
+                                    weighIn(75.0, daysAgo: 0)], intent: .bulk)
+        #expect(advice == .weightPlateau(days: 14, direction: .gaining), "получено \(advice)")
+    }
+
+    /// На наборе растущий вес — не плато.
+    @Test func aGrowingWeightOnABulkIsNotAPlateau() {
+        let advice = plateauAdvice([weighIn(74.6, daysAgo: 14), weighIn(75.0, daysAgo: 7),
+                                    weighIn(75.4, daysAgo: 0)], intent: .bulk)
+        #expect(advice != .weightPlateau(days: 14, direction: .gaining), "плюс восемьсот граммов — не плато")
     }
 
     // MARK: - Что съедено
@@ -239,7 +271,7 @@ import Foundation
             let advice = DailyAdviceEngine.advice(
                 consumedToday: eaten, adaptedTodayGoal: 2000, macrosToday: .zero,
                 proteinTarget: nil, fatTarget: nil, carbsTarget: nil,
-                lastLoggedDay: nil, now: at(hour: 17))
+                lastLoggedDay: nil, intent: .cut, now: at(hour: 17))
             guard case .underGoal(let pct, let remaining) = advice else {
                 Issue.record("при \(eaten) ккал ждали underGoal, получено \(advice)")
                 continue
@@ -262,7 +294,7 @@ import Foundation
             let advice = DailyAdviceEngine.advice(
                 consumedToday: 0, adaptedTodayGoal: 2000, macrosToday: .zero,
                 proteinTarget: nil, fatTarget: nil, carbsTarget: nil,
-                lastLoggedDay: lastLogged, now: at(hour: hour))
+                lastLoggedDay: lastLogged, intent: .cut, now: at(hour: hour))
             if case .notLogging = advice { continue }
             Issue.record("в \(hour):00 после четырёх дней без записей получено \(advice)")
         }
@@ -282,6 +314,7 @@ import Foundation
             fatTarget: nil,
             carbsTarget: nil,
             lastLoggedDay: threeDaysAgo,
+            intent: .cut,
             now: now
         )
         if case .notLogging(let days) = advice {
@@ -301,7 +334,8 @@ import Foundation
             proteinTarget: 100,
             fatTarget: nil,
             carbsTarget: nil,
-            lastLoggedDay: nil
+            lastLoggedDay: nil,
+            intent: .cut,
         )
         if case .overGoal = advice {
             // OK - перебор важнее
@@ -321,6 +355,7 @@ import Foundation
         DailyAdviceEngine.advice(consumedToday: consumed, adaptedTodayGoal: 2700,
                                  macrosToday: .zero, proteinTarget: nil, fatTarget: nil, carbsTarget: nil,
                                  lastLoggedDay: Calendar.current.date(byAdding: .day, value: -1, to: now),
+                                 intent: .cut,
                                  wakeHour: 7, sleepHour: 23, now: now)
     }
 

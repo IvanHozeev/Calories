@@ -271,6 +271,22 @@ extension CalorieStore {
         ]
     }
 
+    /// Куда сейчас ведёт режим: фаза плана, а без плана — цель профиля.
+    ///
+    /// Норму задаёт план только при подписке: без неё работает цель профиля,
+    /// а премиум без плана держит поддержание. Совету дня это нужно, чтобы не
+    /// советовать «пересмотри дефицит» там, где дефицита нет.
+    var planIntent: PlanIntent {
+        guard isPremium else {
+            switch profile?.goal {
+            case .fatLoss: return .cut
+            case .muscleGain: return .bulk
+            case .maintenance, .none: return .maintenance
+            }
+        }
+        return plan?.currentPhase?.intent ?? .maintenance
+    }
+
     /// Целевой белок в граммах — nil, если профиль ещё не заполнен.
     var proteinTarget: Double? {
         profile?.proteinTargetGrams(from: latestMeasurement)

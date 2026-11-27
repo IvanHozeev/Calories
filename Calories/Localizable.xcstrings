@@ -10896,6 +10896,52 @@
         }
       }
     },
+    "Вес не менялся %d дней. Для набора нормы мало — добавь еды." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يتغير الوزن خلال %d أيام. السعرات منخفضة للزيادة — كُل أكثر."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Gewicht hat sich seit %d Tagen nicht verändert. Die Kalorienzufuhr ist zum Zunehmen zu niedrig — iss mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight hasn't changed in %d days. The calorie target is too low to gain — eat more."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El peso no ha cambiado en %d días. La meta de calorías es baja para ganar: come más."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le poids n'a pas changé depuis %d jours. L'apport est trop bas pour prendre — mange plus."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המשקל לא השתנה כבר %d ימים. יעד הקלוריות נמוך מדי לעלייה — אכול יותר."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O peso não mudou em %d dias. A meta de calorias é baixa para ganhar — coma mais."
+          }
+        }
+      }
+    },
     "Вес не сдвинулся" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11547,6 +11593,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Weight plateau"
+          }
+        }
+      }
+    },
+    "Вес не растёт" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوزن لا يزيد"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Gewicht steigt nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight isn't going up"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El peso no sube"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le poids ne monte pas"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המשקל לא עולה"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O peso não sobe"
           }
         }
       }

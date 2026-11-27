@@ -1,5 +1,12 @@
 import Foundation
 
+/// Куда ведёт вес в идущем режиме. Плато бывает только там, где движение
+/// обещано: на поддержании ровный вес — цель, а не повод что-то менять.
+enum PlateauDirection: Equatable {
+    case losing
+    case gaining
+}
+
 /// Совет дня: одна контекстная подсказка на экране «Сегодня».
 ///
 /// Считается из данных пользователя — калории, макросы, вес, история.
@@ -18,7 +25,11 @@ enum DailyAdvice: Equatable {
     /// «съедено 100%».
     case underGoal(percent: Int, remaining: Int)
     /// Вес не менялся две недели: хватает трёх взвешиваний, растянутых на срок.
-    case weightPlateau(days: Int)
+    ///
+    /// Направление режима хранится в самом совете: на сушке стоящий вес —
+    /// повод пересмотреть дефицит, на наборе — недобор. На поддержании такого
+    /// совета нет вовсе: ровный вес там и есть цель.
+    case weightPlateau(days: Int, direction: PlateauDirection)
     /// Не записывали еду 3+ дня.
     case notLogging(days: Int)
     /// Вечер, а еды почти нет — напомнить про ужин.
@@ -37,7 +48,10 @@ enum DailyAdvice: Equatable {
         case .onTarget: return String(localized: "Норма на сегодня набрана")
         case .overGoal: return String(localized: "Сегодня перебор")
         case .underGoal: return String(localized: "Не доел до нормы")
-        case .weightPlateau: return String(localized: "Вес стоит на месте")
+        case .weightPlateau(_, let direction):
+            return direction == .gaining
+                ? String(localized: "Вес не растёт")
+                : String(localized: "Вес стоит на месте")
         case .notLogging: return String(localized: "Ты не записывал еду")
         case .noDinnerYet: return String(localized: "Вечер, а ужина ещё нет")
         case .nothingToday: return String(localized: "Сегодня ничего не записано")
@@ -53,8 +67,13 @@ enum DailyAdvice: Equatable {
             return String(format: String(localized: "На %d%% выше цели. Завтра можно есть легче."), pct)
         case .underGoal(let pct, let remaining):
             return String(format: String(localized: "Съедено %1$d%% нормы — к этому часу маловато. До цели ещё %2$d ккал."), pct, remaining)
-        case .weightPlateau(let days):
-            return String(format: String(localized: "Вес не менялся %d дней. Пересмотри дефицит или приём пищи."), days)
+        case .weightPlateau(let days, let direction):
+            switch direction {
+            case .losing:
+                return String(format: String(localized: "Вес не менялся %d дней. Пересмотри дефицит или приём пищи."), days)
+            case .gaining:
+                return String(format: String(localized: "Вес не менялся %d дней. Для набора нормы мало — добавь еды."), days)
+            }
         case .notLogging(let days):
             return String(format: String(localized: "%d дней нет записей. Начни с одного приёма."), days)
         case .noDinnerYet:
@@ -103,6 +122,10 @@ struct AdviceWeighIn: Equatable {
 /// Расчёт совета дня из текущих данных.
 struct DailyAdviceEngine {
     /// Выбрать один совет — самый важный из подходящих.
+    ///
+    /// `intent` — куда ведёт идущий режим. От него зависят и сам совет про
+    /// плато, и его текст: на поддержании ровный вес — цель, а не повод
+    /// пересматривать норму.
     static func advice(
         consumedToday: Int,
         adaptedTodayGoal: Int,
@@ -112,6 +135,7 @@ struct DailyAdviceEngine {
         carbsTarget: Double?,
         weighIns: [AdviceWeighIn] = [],
         lastLoggedDay: Date?,
+        intent: PlanIntent,
         wakeHour: Double = 7,
         sleepHour: Double = 23,
         now: Date = Date()
@@ -156,12 +180,19 @@ struct DailyAdviceEngine {
         // четырнадцати. Раньше требовалось четырнадцать подряд — по одному в
         // день без пропусков, и совет не срабатывал почти ни у кого: люди
         // взвешиваются раз в несколько дней.
-        let windowStart = Calendar.current.date(byAdding: .day, value: -14, to: now) ?? now
-        let recent = weighIns.filter { $0.date >= windowStart }.sorted { $0.date < $1.date }
-        if recent.count >= 3, let first = recent.first, let last = recent.last,
-           last.date.timeIntervalSince(first.date) >= 10 * 86_400,
-           abs(last.kg - first.kg) < 0.5 {
-            candidates.append(.weightPlateau(days: 14))
+        //
+        // И только там, где движение обещано. Раньше совет не спрашивал режим
+        // и на поддержании с набором говорил «пересмотри дефицит» — то есть
+        // советовал уйти от цели, которую человек как раз выполняет.
+        if intent != .maintenance {
+            let windowStart = Calendar.current.date(byAdding: .day, value: -14, to: now) ?? now
+            let recent = weighIns.filter { $0.date >= windowStart }.sorted { $0.date < $1.date }
+            if recent.count >= 3, let first = recent.first, let last = recent.last,
+               last.date.timeIntervalSince(first.date) >= 10 * 86_400,
+               abs(last.kg - first.kg) < 0.5 {
+                candidates.append(.weightPlateau(days: 14,
+                                                 direction: intent == .cut ? .losing : .gaining))
+            }
         }
 
         // 4. Не записывали еду 3+ дня.

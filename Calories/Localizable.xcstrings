@@ -5965,6 +5965,52 @@
         }
       }
     },
+    "Белка %1$lld г при норме %2$lld. Тело возьмёт недостающее из мышц." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البروتين %1$lld غ مقابل هدف %2$lld. سيأخذ الجسم الناقص من العضلات."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein %1$lld g bei einem Ziel von %2$lld. Der Körper holt sich den Rest aus den Muskeln."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein %1$lld g against a target of %2$lld. The body will take the difference from muscle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proteína %1$lld g frente a una meta de %2$lld. El cuerpo tomará lo que falta del músculo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protéines %1$lld g pour un objectif de %2$lld. Le corps prendra le manque dans les muscles."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חלבון %1$lld ג׳ מול יעד %2$lld. הגוף ייקח את החסר מהשריר."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proteína %1$lld g para uma meta de %2$lld. O corpo vai tirar a diferença do músculo."
+          }
+        }
+      }
+    },
     "Белка в день" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6054,6 +6100,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pouca proteína: faltaram %lld g. No déficit, a falta de proteína é paga em músculo — é aquele clássico “perdi peso, mas fiquei com pior aparência”."
+          }
+        }
+      }
+    },
+    "Белка мало: не хватило %lld г. Недобор белка оплачивается мышцами — даже когда вес стоит или растёт." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البروتين قليل: ينقص %lld غ. نقص البروتين يُدفع من العضلات — حتى عندما يثبت الوزن أو يزيد."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu wenig Protein: %lld g fehlen. Ein Proteinmangel wird mit Muskeln bezahlt — auch wenn das Gewicht steht oder steigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein's low: %lld g short. A protein shortfall is paid for with muscle — even when your weight is flat or rising."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poca proteína: faltan %lld g. El déficit de proteína se paga con músculo, incluso cuando el peso se mantiene o sube."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protéines insuffisantes : il manque %lld g. Un manque de protéines se paie en muscle, même quand le poids stagne ou monte."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חלבון חסר: חסרים %lld ג׳. חוסר בחלבון משולם בשריר — גם כשהמשקל יציב או עולה."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pouca proteína: faltam %lld g. A falta de proteína é paga com músculo — mesmo quando o peso estaciona ou sobe."
           }
         }
       }
@@ -6423,6 +6515,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A proteína está garantida. No déficit é o que mais importa: decide se você perde gordura ou músculo."
+          }
+        }
+      }
+    },
+    "Белок закрыт. Он держит мышцы, пока меняется вес." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البروتين مكتمل. يحافظ على العضلات بينما يتغير الوزن."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein ist abgedeckt. Es hält die Muskeln, während sich das Gewicht verändert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein's covered. It holds on to muscle while your weight changes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proteína cubierta. Mantiene el músculo mientras cambia el peso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protéines au complet. Elles préservent les muscles pendant que le poids change."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "החלבון מכוסה. הוא שומר על השריר בזמן שהמשקל משתנה."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proteína batida. Ela segura os músculos enquanto o peso muda."
           }
         }
       }
@@ -29016,6 +29154,52 @@
         }
       }
     },
+    "Клетчатки %lld г из 25. Она дешевле всего покупает сытость: объём есть, калорий почти нет." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld غ من الألياف من أصل 25. هي أرخص طريقة لشراء الشبع: حجم موجود وسعرات شبه معدومة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld g Ballaststoffe von 25. Sie kaufen Sättigung am günstigsten: Volumen ja, Kalorien kaum."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld g of fibre out of 25. It's the cheapest way to buy fullness: volume without the calories."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld g de fibra de 25. Es la forma más barata de comprar saciedad: hay volumen, casi no hay calorías."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld g de fibres sur 25. C'est la satiété la moins chère : du volume, presque pas de calories."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ג׳ סיבים מתוך 25. זו הדרך הזולה ביותר לקנות שובע: יש נפח, כמעט אין קלוריות."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld g de fibra de 25. É o jeito mais barato de comprar saciedade: tem volume, quase não tem calorias."
+          }
+        }
+      }
+    },
     "Клетчатки достаточно — с ней дефицит переносится легче." : {
       "localizations" : {
         "ar" : {
@@ -29058,6 +29242,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fibra suficiente — com ela o déficit passa mais fácil."
+          }
+        }
+      }
+    },
+    "Клетчатки достаточно — с ней легче держать норму." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الألياف كافية — معها يسهل الالتزام بالهدف."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genug Ballaststoffe — damit hält man das Ziel leichter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enough fibre — it makes holding the target easier."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suficiente fibra: con ella es más fácil mantener la meta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assez de fibres : avec elles, tenir l'objectif est plus facile."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מספיק סיבים — איתם קל יותר לשמור על היעד."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fibra suficiente — com ela é mais fácil manter a meta."
           }
         }
       }
@@ -36862,6 +37092,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Faltam %lld kcal para a meta. Isso não acelera a definição: o que você deixa de comer volta como compulsão, e o corpo responde desacelerando."
+          }
+        }
+      }
+    },
+    "Недобор %lld ккал до нормы. Резкий недобор возвращается срывом, а тело отвечает замедлением." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld كيلو كالوري أقل من الهدف. النقص الحاد يعود كنوبة أكل، والجسم يرد بالتباطؤ."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld kcal unter dem Ziel. Ein starker Rückstand kommt als Fressanfall zurück, und der Körper antwortet mit Verlangsamung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld kcal under target. A sharp shortfall comes back as a binge, and the body answers by slowing down."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld kcal por debajo de la meta. Un déficit brusco vuelve como atracón, y el cuerpo responde ralentizándose."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld kcal sous l'objectif. Un déficit brutal revient en craquage, et le corps répond en ralentissant."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld קק״ל מתחת ליעד. חוסר חד חוזר כהתקף אכילה, והגוף מגיב בהאטה."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld kcal abaixo da meta. Um déficit brusco volta como compulsão, e o corpo responde desacelerando."
           }
         }
       }
@@ -53426,6 +53702,52 @@
         }
       }
     },
+    "Пульс в покое на %lld удара выше привычного и держится так не первый день. Обычно это недосып или накопленная усталость; если вес при этом встал, отдых сдвинет его вернее, чем очередная правка нормы." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نبض الراحة أعلى من المعتاد بـ %lld نبضة ويبقى كذلك منذ أكثر من يوم. عادةً يكون السبب قلة النوم أو تراكم التعب؛ وإذا ثبت الوزن أيضًا، فالإراحة ستحركه بثقة أكبر من تعديل آخر للهدف."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ruhepuls liegt %lld Schläge über dem gewohnten und bleibt dort seit mehr als einem Tag. Das ist meist Schlafmangel oder angesammelte Müdigkeit; wenn das Gewicht dazu stagniert, bringt Erholung es verlässlicher in Bewegung als die nächste Anpassung der Norm."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resting pulse is %lld beats above your usual and has stayed there for more than a day. That is usually poor sleep or accumulated fatigue; if your weight has stalled too, rest will move it more reliably than another change to your target."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El pulso en reposo está %lld pulsaciones por encima de lo habitual y lleva así más de un día. Suele ser falta de sueño o fatiga acumulada; si además el peso se ha estancado, el descanso lo moverá con más seguridad que otro ajuste de la meta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pouls au repos est %lld battements au-dessus de l'habitude et y reste depuis plus d'un jour. C'est généralement un manque de sommeil ou une fatigue accumulée ; si le poids stagne aussi, le repos le fera bouger plus sûrement qu'un nouveau réglage de l'objectif."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "דופק המנוחה גבוה ב־%lld פעימות מהרגיל ונשאר כך יותר מיום. בדרך כלל זה חוסר שינה או עייפות מצטברת; אם גם המשקל תקוע, מנוחה תזיז אותו בביטחון רב יותר מעוד שינוי ביעד."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pulso em repouso está %lld batimentos acima do habitual e segue assim há mais de um dia. Normalmente é sono curto ou fadiga acumulada; se o peso também estacionou, o descanso vai movê-lo com mais segurança do que mais um ajuste na meta."
+          }
+        }
+      }
+    },
     "Пунктир — время по расписанию, точки — дни, как они прошли. Считается по дням с записями, начиная с пятого." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -61268,6 +61590,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dormiu %@ h — normal. No déficit o sono segura o apetite e a força."
+          }
+        }
+      }
+    },
+    "Спал %@ ч — норма. Сон держит и аппетит, и силовые." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نمت %@ ساعة — ضمن الطبيعي. النوم يضبط الشهية والقوة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Std. geschlafen — im Soll. Schlaf hält Appetit und Kraft im Griff."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slept %@ h — on target. Sleep keeps both appetite and strength in check."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dormiste %@ h: correcto. El sueño sostiene el apetito y la fuerza."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ h de sommeil — dans la norme. Le sommeil tient l’appétit et la force."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ישנת %@ ש׳ — תקין. שינה מחזיקה גם את התיאבון וגם את הכוח."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dormiu %@ h — na meta. O sono segura o apetite e a força."
           }
         }
       }

@@ -272,19 +272,33 @@ extension CalorieStore {
     }
 
     /// Куда сейчас ведёт режим: фаза плана, а без плана — цель профиля.
+    var planIntent: PlanIntent { planIntent(on: Date()) }
+
+    /// Куда вёл режим в этот день.
+    ///
+    /// Для разбора прошлого дня нужна фаза того дня, а не сегодняшняя: неделю
+    /// назад могла идти сушка, а сейчас набор, и совет «недобор белка уходит в
+    /// мышцы» на прошлой неделе значил другое.
     ///
     /// Норму задаёт план только при подписке: без неё работает цель профиля,
-    /// а премиум без плана держит поддержание. Совету дня это нужно, чтобы не
-    /// советовать «пересмотри дефицит» там, где дефицита нет.
-    var planIntent: PlanIntent {
-        guard isPremium else {
-            switch profile?.goal {
-            case .fatLoss: return .cut
-            case .muscleGain: return .bulk
-            case .maintenance, .none: return .maintenance
-            }
+    /// а премиум без плана держит поддержание. До старта плана — тоже цель
+    /// профиля, потому что план ещё не диктует норму. После финиша остаётся
+    /// последняя фаза, как и в `Plan.currentPhase`.
+    func planIntent(on date: Date) -> PlanIntent {
+        guard isPremium else { return profilePlanIntent }
+        guard let plan else { return .maintenance }
+        if let phase = plan.phase(on: date) { return phase.intent }
+        if date < plan.startDate { return profilePlanIntent }
+        return plan.timeline.last?.intent ?? .maintenance
+    }
+
+    /// Режим из цели профиля — когда план норму не задаёт.
+    private var profilePlanIntent: PlanIntent {
+        switch profile?.goal {
+        case .fatLoss: return .cut
+        case .muscleGain: return .bulk
+        case .maintenance, .none: return .maintenance
         }
-        return plan?.currentPhase?.intent ?? .maintenance
     }
 
     /// Целевой белок в граммах — nil, если профиль ещё не заполнен.

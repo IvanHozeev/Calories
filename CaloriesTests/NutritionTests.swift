@@ -547,10 +547,10 @@ struct FoodTraitTests {
 struct DayAnalysisTests {
 
     private func input(protein: Double = 140, fat: Double = 60, carbs: Double = 300,
-                       calories: Int = 2500, goal: Int = 2500,
+                       calories: Int = 2500, goal: Int = 2500, intent: PlanIntent = .cut,
                        isFast: Bool = false, inProgress: Bool = false) -> DayAnalysis.Input {
         .init(macros: Macros(protein: protein, fat: fat, carbs: carbs),
-              calories: calories, goal: goal,
+              calories: calories, goal: goal, intent: intent,
               proteinTarget: 136, fatTarget: 64, carbsTarget: 300,
               weightKg: 80, isFast: isFast, isInProgress: inProgress)
     }
@@ -563,6 +563,30 @@ struct DayAnalysisTests {
         #expect(ids(result).contains("protein-ok"))
         #expect(ids(result).contains("calories-ok"))
         #expect(result.allSatisfy { $0.tone != .warning })
+    }
+
+    /// Один и тот же день на сушке и на поддержании читается по-разному.
+    ///
+    /// Тексты были написаны только для дефицита: на поддержании человек читал
+    /// «на дефиците это главное» там, где дефицита нет, — то есть получал
+    /// совет уйти от нормы, которую как раз выполняет. Проверяем сам текст, а
+    /// не наличие ключа: ключ был и раньше.
+    @Test func closedProteinIsWordedForThePhase() throws {
+        let cut = try #require(DayAnalysis.advice(input(intent: .cut)).first { $0.id == "protein-ok" })
+        let maintenance = try #require(DayAnalysis.advice(input(intent: .maintenance)).first { $0.id == "protein-ok" })
+        #expect(cut.text != maintenance.text, "белок закрыт: текст одинаков на сушке и на поддержании")
+    }
+
+    @Test func lowProteinIsWordedForThePhase() throws {
+        let cut = try #require(DayAnalysis.advice(input(protein: 90, intent: .cut)).first { $0.id == "protein-low" })
+        let bulk = try #require(DayAnalysis.advice(input(protein: 90, intent: .bulk)).first { $0.id == "protein-low" })
+        #expect(cut.text != bulk.text, "белок недобран: текст одинаков на сушке и на наборе")
+    }
+
+    @Test func anUndereatenDayIsWordedForThePhase() throws {
+        let cut = try #require(DayAnalysis.advice(input(calories: 1800, intent: .cut)).first { $0.id == "calories-low" })
+        let maintenance = try #require(DayAnalysis.advice(input(calories: 1800, intent: .maintenance)).first { $0.id == "calories-low" })
+        #expect(cut.text != maintenance.text, "недобор калорий: текст одинаков на сушке и на поддержании")
     }
 
     /// Недобор белка на дефиците — главное предупреждение дня.

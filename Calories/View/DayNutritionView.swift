@@ -36,6 +36,7 @@ struct DayNutritionView: View {
             macros: macros,
             calories: entries.reduce(0) { $0 + $1.calories },
             goal: store.goal(for: date),
+            intent: store.planIntent(on: date),
             proteinTarget: store.proteinTarget,
             fatTarget: store.fatTarget,
             carbsTarget: store.carbsTarget,

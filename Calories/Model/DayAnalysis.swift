@@ -4,8 +4,12 @@ import Foundation
 ///
 /// Цифры и полоски показывают, сколько съедено, но не говорят, хорошо это или
 /// плохо. Вывод «белка 90 г из 136» человек делает сам и каждый день заново;
-/// здесь он сделан один раз и объяснён — почему это важно именно на дефиците,
-/// именно для натурала.
+/// здесь он сделан один раз и объяснён — почему это важно в текущей фазе.
+///
+/// Фаза — не украшение: на сушке недобор белка стоит мышц, на наборе — уводит
+/// прибавку в жир, на поддержании — не даёт удержать то, что есть. Один и тот
+/// же текст на все три случая читался бы как совет похудеть там, где человек
+/// этого не просил.
 ///
 /// Чистая функция без стора: её легко проверить тестами на любых числах.
 enum DayAnalysis {
@@ -23,6 +27,10 @@ enum DayAnalysis {
         let macros: Macros
         let calories: Int
         let goal: Int
+        /// Куда ведёт режим этого дня. По нему выбирается, о чём вообще
+        /// говорить: на поддержании и наборе совет не должен звучать как
+        /// совет похудеть.
+        let intent: PlanIntent
         let proteinTarget: Double?
         let fatTarget: Double?
         let carbsTarget: Double?
@@ -42,7 +50,7 @@ enum DayAnalysis {
     /// Минимум углеводов, ниже которого мозгу не хватает глюкозы (RDA).
     static let carbsFloor = 130.0
     /// Рабочий ориентир по клетчатке. Привычные 25–38 г в день; берём нижнюю
-    /// границу — на дефиците она важнее всего для сытости.
+    /// границу — она дешевле всего покупает сытость в любом режиме.
     static let fiberFloor = 25.0
 
     static func advice(_ input: Input) -> [Advice] {
@@ -54,19 +62,25 @@ enum DayAnalysis {
 
         var result: [Advice] = []
 
-        // Белок первым: на дефиците он решает, уходит жир или мышцы.
+        // Белок первым: он решает, уходит жир или мышцы. Но на сушке,
+        // поддержании и наборе это значит разное, и один текст на всех
+        // превращался в совет похудеть на поддержании.
         if let target = input.proteinTarget, target > 0 {
             let share = input.macros.protein / target
             let missing = Int((target - input.macros.protein).rounded())
             if share >= 1 {
-                result.append(Advice(id: "protein-ok", tone: .good,
-                                     text: String(localized: "Белок закрыт. На дефиците это главное: он решает, уходит жир или мышцы.")))
+                let text = Self.phase(input.intent,
+                                      cut: String(localized: "Белок закрыт. На дефиците это главное: он решает, уходит жир или мышцы."),
+                                      other: String(localized: "Белок закрыт. Он держит мышцы, пока меняется вес."))
+                result.append(Advice(id: "protein-ok", tone: .good, text: text))
             } else if share >= 0.85, !input.isInProgress {
                 result.append(Advice(id: "protein-close", tone: .info,
                                      text: String(format: String(localized: "Белка не хватило %lld г. Разница небольшая, но если так каждый день — за месяц она заметна."), missing)))
             } else if !input.isInProgress {
-                result.append(Advice(id: "protein-low", tone: .warning,
-                                     text: String(format: String(localized: "Белка мало: не хватило %lld г. На дефиците недобор белка оплачивается мышцами — это те самые «похудел, но выгляжу хуже»."), missing)))
+                let text = Self.phase(input.intent,
+                                      cut: String(format: String(localized: "Белка мало: не хватило %lld г. На дефиците недобор белка оплачивается мышцами — это те самые «похудел, но выгляжу хуже»."), missing),
+                                      other: String(format: String(localized: "Белка мало: не хватило %lld г. Недобор белка оплачивается мышцами — даже когда вес стоит или растёт."), missing))
+                result.append(Advice(id: "protein-low", tone: .warning, text: text))
             }
         }
 
@@ -95,8 +109,10 @@ enum DayAnalysis {
             let share = Double(input.calories) / Double(input.goal)
             let delta = abs(input.calories - input.goal)
             if share < 0.8 {
-                result.append(Advice(id: "calories-low", tone: .warning,
-                                     text: String(format: String(localized: "Недобор %lld ккал до нормы. Ускорить сушку так не выйдет: недоеденное возвращается срывом, а тело отвечает замедлением."), delta)))
+                let text = Self.phase(input.intent,
+                                      cut: String(format: String(localized: "Недобор %lld ккал до нормы. Ускорить сушку так не выйдет: недоеденное возвращается срывом, а тело отвечает замедлением."), delta),
+                                      other: String(format: String(localized: "Недобор %lld ккал до нормы. Резкий недобор возвращается срывом, а тело отвечает замедлением."), delta))
+                result.append(Advice(id: "calories-low", tone: .warning, text: text))
             } else if share > 1.1 {
                 result.append(Advice(id: "calories-high", tone: .warning,
                                      text: String(format: String(localized: "Перебор %lld ккал. Один день погоды не делает — важно, что скажет неделя."), delta)))
@@ -106,14 +122,14 @@ enum DayAnalysis {
             }
         }
 
-        // Клетчатка — про сытость на дефиците, а не про «полезно».
+        // Клетчатка — про сытость, а не про «полезно».
         if let fiber = input.fiber, !input.isInProgress {
             if fiber < fiberFloor {
                 result.append(Advice(id: "fiber-low", tone: .info,
-                                     text: String(format: String(localized: "Клетчатки %lld г из 25. На дефиците она дешевле всего покупает сытость: объём есть, калорий почти нет."), Int(fiber.rounded()))))
+                                     text: String(format: String(localized: "Клетчатки %lld г из 25. Она дешевле всего покупает сытость: объём есть, калорий почти нет."), Int(fiber.rounded()))))
             } else {
                 result.append(Advice(id: "fiber-ok", tone: .good,
-                                     text: String(localized: "Клетчатки достаточно — с ней дефицит переносится легче.")))
+                                     text: String(localized: "Клетчатки достаточно — с ней легче держать норму.")))
             }
         }
 
@@ -154,7 +170,7 @@ enum DayAnalysis {
         var weightKg: Double? = nil
         var weightAboveTrend: Double? = nil
         /// Белок за день и его норма: единственный макрос, недобор которого
-        /// на дефиците стоит мышц, а не жира.
+        /// стоит мышц, а не жира, в любом режиме.
         var proteinGrams: Double? = nil
         var proteinTarget: Double? = nil
     }
@@ -216,18 +232,20 @@ enum DayAnalysis {
                                                          String(localized: "Спал %1$@ ч — на %2$@ ч меньше обычного: жди голода и воды на весах.")),
                                                   String(format: "%.1f", hours), String(format: "%.1f", input.sleepShortfall))))
             } else if hours >= 7 {
+                let detailed = bedOnly
+                    ? String(localized: "В постели %@ ч — норма. Фаз источник не пишет, но столько времени на сон отведено.")
+                    : String(localized: "Спал %@ ч — норма. Сон держит и аппетит, и силовые.")
+                let short = bedOnly
+                    ? String(localized: "В постели %@ ч — норма.")
+                    : String(localized: "Спал %@ ч — норма.")
                 result.append(Advice(id: "sleep-ok", tone: .good,
-                                     text: String(format: bedOnly
-                                                  ? pick(String(localized: "В постели %@ ч — норма. Фаз источник не пишет, но столько времени на сон отведено."),
-                                                         String(localized: "В постели %@ ч — норма."))
-                                                  : pick(String(localized: "Спал %@ ч — норма. На дефиците сон держит и аппетит, и силовые."),
-                                                         String(localized: "Спал %@ ч — норма.")), String(format: "%.1f", hours))))
+                                     text: String(format: pick(detailed, short), String(format: "%.1f", hours))))
             }
         }
 
         if let rise = input.restingPulseRise, isNotablePulse(rise) {
             result.append(Advice(id: "pulse", tone: .warning,
-                                 text: String(format: pick(String(localized: "Пульс в покое на %lld удара выше привычного и держится так не первый день. Обычно это недосып или накопленная усталость; если вес при этом встал, отдых сдвинет его вернее, чем ещё меньше еды."),
+                                 text: String(format: pick(String(localized: "Пульс в покое на %lld удара выше привычного и держится так не первый день. Обычно это недосып или накопленная усталость; если вес при этом встал, отдых сдвинет его вернее, чем очередная правка нормы."),
                                                            String(localized: "Пульс в покое на %lld выше привычного не первый день — недовосстановление.")), rise)))
         }
 
@@ -246,12 +264,12 @@ enum DayAnalysis {
         // Тот совет сравнивал съеденное в окне с планом окна, а план окна
         // плавает: пропущенный завтрак раскидывается по оставшимся, и человек,
         // не съевший за день ничего лишнего, читал, что перебрал. Белок за
-        // день — факт, который ни от чего не плавает, и единственный, на
-        // который на дефиците стоит смотреть ежедневно.
+        // день — факт, который ни от чего не плавает, и единственный макрос,
+        // который стоит держать каждый день в любой фазе.
         if let protein = input.proteinGrams, let target = input.proteinTarget, target > 0,
            protein < target * Self.proteinShortfall {
             result.append(Advice(id: "protein-short", tone: .warning,
-                                 text: String(format: pick(String(localized: "Белка %1$lld г при норме %2$lld. На дефиците недобор белка уходит в мышцы, а не в жир: тело возьмёт недостающее из них."),
+                                 text: String(format: pick(String(localized: "Белка %1$lld г при норме %2$lld. Тело возьмёт недостающее из мышц."),
                                                            String(localized: "Белка %1$lld г из %2$lld — недобор.")),
                                               Int(protein.rounded()), Int(target.rounded()))))
         }
@@ -260,6 +278,16 @@ enum DayAnalysis {
     }
 
     private static func isNotablePulse(_ rise: Int) -> Bool { rise >= 3 }
+
+    /// Текст по фазе: на сушке одно, везде ещё — другое.
+    ///
+    /// Поддержание и набор делят одну формулировку намеренно. На обоих вес не
+    /// должен таять, и мысль «недобор белка уходит в мышцы» читается там
+    /// одинаково. Третья копия перевода ради оттенка, который человек и так
+    /// знает из своей нормы, не стоит того.
+    private static func phase(_ intent: PlanIntent, cut: String, other: String) -> String {
+        intent == .cut ? cut : other
+    }
 
     /// Доли макросов в калориях — для круговой диаграммы состава.
     ///

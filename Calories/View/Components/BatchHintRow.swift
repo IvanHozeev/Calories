@@ -37,7 +37,7 @@ struct BatchHintRow: View {
 
     private var color: Color {
         switch advice {
-        case .spoiled: ProgressRing.overColors[0]
+        case .spoiled: ProgressRing.alertColors[0]
         case .eatToday: .orange
         case .cookAgain: MacroKind.carbs.color
         }

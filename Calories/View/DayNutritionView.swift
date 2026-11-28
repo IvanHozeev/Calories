@@ -244,7 +244,7 @@ struct DayNutritionView: View {
     private func color(for tone: DayAnalysis.Advice.Tone) -> Color {
         switch tone {
         case .good:    return ProgressRing.kcalColors[0]
-        case .warning: return ProgressRing.overColors[0]
+        case .warning: return ProgressRing.overColor
         case .info:    return .secondary
         }
     }
@@ -385,7 +385,7 @@ struct DayNutritionView: View {
         // оранжевый с самого начала, а не зелёный до какого-то порога. У
         // остальных меньше половины нормы — цветом жира, как «пока мало».
         let color: Color = nutrient.isCeiling
-            ? (share > 1 ? ProgressRing.overColors[0] : MacroKind.fat.color)
+            ? (share > 1 ? ProgressRing.overColor : MacroKind.fat.color)
             : (share >= 0.5 ? ProgressRing.kcalColors[0] : MacroKind.fat.color)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {

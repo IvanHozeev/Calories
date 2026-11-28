@@ -50,7 +50,7 @@ struct PhaseSummaryView: View {
                                 .font(.app(.subheadline))
                         } icon: {
                             Image(systemName: insight.good ? "checkmark.circle" : "exclamationmark.triangle")
-                                .foregroundStyle(insight.good ? ProgressRing.kcalColors[0] : ProgressRing.overColors[0])
+                                .foregroundStyle(insight.good ? ProgressRing.kcalColors[0] : ProgressRing.overColor)
                         }
                     }
                 }

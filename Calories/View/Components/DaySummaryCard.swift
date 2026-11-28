@@ -25,8 +25,8 @@ struct DaySummaryCard: View {
         switch standing {
         case .empty: return nil
         case .onGoal: return (Text("В норме"), ProgressRing.kcalColors[0])
-        case .under(let kcal): return (Text("Недобор на \(kcal) ккал"), ProgressRing.overColors[0])
-        case .over(let kcal): return (Text("Перебор на \(kcal) ккал"), ProgressRing.overColors[0])
+        case .under(let kcal): return (Text("Недобор на \(kcal) ккал"), .secondary)
+        case .over(let kcal): return (Text("Сверх нормы на \(kcal) ккал"), ProgressRing.overColor)
         }
     }
 

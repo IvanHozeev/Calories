@@ -419,7 +419,7 @@ struct PlanView: View {
 
     /// Полоска «Запас диеты»: чем ближе перерыв, тем она полнее и краснее.
     private func dietReserveRow(_ reserve: DietReserve) -> some View {
-        let color: Color = reserve.isDue ? ProgressRing.overColors[0] : MacroKind.fat.color
+        let color: Color = reserve.isDue ? ProgressRing.alertColors[0] : MacroKind.fat.color
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Запас диеты")

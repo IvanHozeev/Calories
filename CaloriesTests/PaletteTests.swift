@@ -8,7 +8,7 @@ import UIKit
 struct PaletteTests {
     private let ramps: [(name: String, ramp: Palette.Ramp)] = [
         ("калории", Palette.kcal), ("белок", Palette.protein), ("жиры", Palette.fat),
-        ("углеводы", Palette.carbs), ("перебор", Palette.over),
+        ("углеводы", Palette.carbs), ("тревога", Palette.alert),
     ]
 
     private func resolved(_ color: Color, dark: Bool) -> Color {

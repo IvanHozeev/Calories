@@ -208,7 +208,7 @@ struct WeekReviewView {
     private func color(_ tone: WeekReview.Line.Tone) -> Color {
         switch tone {
         case .good: return ProgressRing.kcalColors[0]
-        case .warning: return ProgressRing.overColors[0]
+        case .warning: return ProgressRing.overColor
         case .info: return .secondary
         }
     }

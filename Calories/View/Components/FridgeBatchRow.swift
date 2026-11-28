@@ -20,7 +20,7 @@ struct FridgeBatchRow: View {
         switch index {
         case ..<3: return ProgressRing.kcalColors[0]
         case 3: return MacroKind.fat.color
-        default: return ProgressRing.overColors[0]
+        default: return ProgressRing.alertColors[0]
         }
     }
 

@@ -46,7 +46,7 @@ struct WeeklyChartView: View {
                     )
                     .foregroundStyle(
                         day.totalCalories > day.goal
-                            ? Palette.warn.gradient
+                            ? Palette.over.gradient
                             : Palette.good.gradient
                     )
                     .cornerRadius(4)

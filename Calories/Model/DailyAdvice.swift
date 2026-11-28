@@ -46,7 +46,7 @@ enum DailyAdvice: Equatable {
     var title: String {
         switch self {
         case .onTarget: return String(localized: "Норма на сегодня набрана")
-        case .overGoal: return String(localized: "Сегодня перебор")
+        case .overGoal: return String(localized: "Сегодня сверх нормы")
         case .underGoal: return String(localized: "Не доел до нормы")
         case .weightPlateau(_, let direction):
             return direction == .gaining

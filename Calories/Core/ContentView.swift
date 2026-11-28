@@ -1100,7 +1100,7 @@ private extension ContentView {
                 Button { showingBankInfo = true } label: {
                     HStack(spacing: 4) {
                         Image(systemName: store.calorieBankBonus > 0 ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
-                            .foregroundStyle(store.calorieBankBonus > 0 ? Palette.good : Palette.warn)
+                            .foregroundStyle(store.calorieBankBonus > 0 ? Palette.good : Palette.over)
                         Text(store.calorieBankBonus > 0
                              ? "+\(store.calorieBankBonus) ккал из недели"
                              : "\(store.calorieBankBonus) ккал из недели")
@@ -1384,10 +1384,10 @@ private struct CalorieBankPopover: View {
                 }
                 HStack {
                     Text("Из банка недели")
-                        .foregroundStyle(bonus > 0 ? Palette.good : Palette.warn)
+                        .foregroundStyle(bonus > 0 ? Palette.good : Palette.over)
                     Spacer()
                     Text(bonus > 0 ? "+\(bonus)" : "\(bonus)")
-                        .foregroundStyle(bonus > 0 ? Palette.good : Palette.warn)
+                        .foregroundStyle(bonus > 0 ? Palette.good : Palette.over)
                         .fontWeight(.medium)
                 }
                 Divider()

@@ -173,9 +173,10 @@ struct ProgressRing: View {
     static var proteinColors: [Color] { tuned(Palette.protein) }
     static var fatColors: [Color] { tuned(Palette.fat) }
     static var carbColors: [Color] { tuned(Palette.carbs) }
-    /// Мимо нормы — малиновый: его нет среди макросов, и дуга перебора
-    /// читается тревогой, а не ещё одним макросом.
-    static var overColors: [Color] { tuned(Palette.over) }
+    /// Требует действия — испортившаяся еда, рефид, который пора брать.
+    static var alertColors: [Color] { tuned(Palette.alert) }
+    /// Сверх нормы — индиго, без оценки.
+    static var overColor: Color { Palette.over }
 
     /// Путь кольца до остановки перед финишем.
     static let spinDuration = RingTicks.duration
@@ -345,12 +346,12 @@ struct ProgressRing: View {
         return AnyView(VStack(spacing: 2) {
             // Тихо, как подписи плашек: цвет только у слова «Перебор», число
             // остаётся обычным — красная цифра во весь круг кричала.
-            Text(overGoal ? "Перебор" : "Остаток")
+            Text(overGoal ? "Сверх нормы" : "Остаток")
                 .font(.app(.caption))
                 // Тем же цветом, что и дуга перебора: подпись и дуга говорят
                 // об одном, а системный оранжевый рядом с персиковыми жирами
                 // читался третьим, ничего не значащим оттенком.
-                .foregroundStyle(overGoal ? Self.overColors[0] : Color.secondary)
+                .foregroundStyle(overGoal ? Self.overColor : Color.secondary)
             // Чуть мельче прежнего: знак уже кольца, и прежние 42 упирались
             // в дуги на четырёхзначном остатке.
             Text("\(abs(remaining))")

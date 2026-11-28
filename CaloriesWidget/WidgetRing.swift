@@ -22,7 +22,7 @@ enum WidgetPalette {
     static var protein: [Color] { tuned(Palette.protein) }
     static var fat: [Color] { tuned(Palette.fat) }
     static var carbs: [Color] { tuned(Palette.carbs) }
-    static var over: [Color] { tuned(Palette.over) }
+    static var over: Color { Palette.over }
     /// Шаги красятся цветом акцента из настроек приложения: у этого кольца
     /// цвет ничего не означает, и пусть он будет тем, который человек выбрал.
     /// Приложение кладёт выбор в общие настройки группы.

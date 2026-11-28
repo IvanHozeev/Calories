@@ -146,7 +146,7 @@ struct WeekStrip: View {
         }
         switch day.verdict {
         case .over:
-            text += ", " + String(format: String(localized: "Перебор на %lld ккал"), day.consumed - day.goal)
+            text += ", " + String(format: String(localized: "Сверх нормы на %lld ккал"), day.consumed - day.goal)
         case .under:
             text += ", " + String(format: String(localized: "Недобор на %lld ккал"), day.goal - day.consumed)
         default:
@@ -158,9 +158,9 @@ struct WeekStrip: View {
 
 /// Кольцо дня в полоске недели.
 ///
-/// Та же форма, что у главного кольца: окружность с раскрытием сверху, цвет
-/// калорий, а мимо нормы — тот же красный, которым перебор нарисован в самом
-/// кольце. Дорожка — цвет дуги, приглушённый, как под макросами.
+/// Та же форма, что у главного кольца: окружность с раскрытием сверху и цвет
+/// калорий — всегда, в норму съедено или мимо. Излишек идёт вторым заходом цветом
+/// индиго (`Palette.over`). Дорожка — цвет дуги, приглушённый, как под макросами.
 private struct DayRing: View {
     let day: DayMark
     let number: Int
@@ -184,15 +184,9 @@ private struct DayRing: View {
         return min(max(Double(day.consumed - day.goal) / Double(day.goal), 0), 0.25)
     }
 
-    /// Мимо нормы в любую сторону — малиновым: недобор на дефиците такая же
-    /// дыра, как перебор, и цветом нормы он читался бы как успех. Сторону
-    /// видно по дуге: недобор короткий, у перебора тёмный конец.
-    private var color: Color {
-        switch day.verdict {
-        case .over, .under: return ProgressRing.overColors[0]
-        default: return ProgressRing.kcalColors[0]
-        }
-    }
+    /// Кольцо дня не перекрашивается: покрашенный целиком день читался приговором.
+    /// Сторону видно по дуге: недобор короткий, у перебора есть индиго.
+    private var color: Color { ProgressRing.kcalColors[0] }
 
     var body: some View {
         ZStack {
@@ -202,7 +196,7 @@ private struct DayRing: View {
                     .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
             }
             DayRingArcs(share: share, excess: excess, color: color,
-                        overColor: ProgressRing.overColors[1],
+                        overColor: ProgressRing.overColor,
                         arcShare: Self.arcShare, lineWidth: Self.lineWidth,
                         turn: Self.turn)
                 // Поле под толщину и тень: Canvas обрезает всё, что выходит за

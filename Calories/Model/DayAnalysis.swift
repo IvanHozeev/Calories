@@ -115,7 +115,7 @@ enum DayAnalysis {
                 result.append(Advice(id: "calories-low", tone: .warning, text: text))
             } else if share > 1.1 {
                 result.append(Advice(id: "calories-high", tone: .warning,
-                                     text: String(format: String(localized: "Перебор %lld ккал. Один день погоды не делает — важно, что скажет неделя."), delta)))
+                                     text: String(format: String(localized: "Сверх нормы %lld ккал. Один день погоды не делает — важно, что скажет неделя."), delta)))
             } else if share >= 0.95 {
                 result.append(Advice(id: "calories-ok", tone: .good,
                                      text: String(localized: "В норму попал. Неделя таких дней — это и есть результат.")))

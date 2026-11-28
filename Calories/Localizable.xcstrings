@@ -45480,142 +45480,142 @@
         }
       }
     },
-    "Перебор" : {
+    "Сверх нормы" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تجاوز"
+            "value" : "فوق الهدف"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Überschuss"
+            "value" : "Über Ziel"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Over"
+            "value" : "Over goal"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Excedido"
+            "value" : "Sobre la meta"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dépassement"
+            "value" : "Au-dessus"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "חריגה"
+            "value" : "מעל היעד"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Excedido"
+            "value" : "Acima da meta"
           }
         }
       }
     },
-    "Перебор %lld ккал. Один день погоды не делает — важно, что скажет неделя." : {
+    "Сверх нормы %lld ккал. Один день погоды не делает — важно, что скажет неделя." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تجاوزت الهدف بـ%lld سعرة. يوم واحد لا يصنع الفارق — المهم ما سيقوله الأسبوع."
+            "value" : "%lld سعرة فوق الهدف. يوم واحد لا يصنع الفارق — المهم ما سيقوله الأسبوع."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du liegst %lld kcal drüber. Ein Tag macht noch kein Wetter — entscheidend ist, was die Woche sagt."
+            "value" : "%lld kcal über dem Ziel. Ein Tag macht noch kein Wetter — entscheidend ist, was die Woche sagt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You're %lld kcal over. One day doesn't make the weather — what matters is what the week says."
+            "value" : "%lld kcal over goal. One day doesn't make the weather — what matters is what the week says."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Superaste en %lld kcal. Un día no hace tendencia — lo que importa es lo que diga la semana."
+            "value" : "%lld kcal sobre la meta. Un día no hace tendencia — lo que importa es lo que diga la semana."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dépassement de %lld kcal. Un jour ne fait pas la tendance — ce qui compte, c'est ce que dira la semaine."
+            "value" : "%lld kcal au-dessus de l’objectif. Un jour ne fait pas la tendance — ce qui compte, c'est ce que dira la semaine."
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "עברת ב-%lld קלוריות. יום אחד לא קובע — מה שחשוב זה מה שהשבוע יגיד."
+            "value" : "%lld קלוריות מעל היעד. יום אחד לא קובע — מה שחשוב זה מה שהשבוע יגיד."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Excesso de %lld kcal. Um dia não faz diferença — o que importa é o que a semana disser."
+            "value" : "%lld kcal acima da meta. Um dia não faz diferença — o que importa é o que a semana disser."
           }
         }
       }
     },
-    "Перебор на %lld ккал" : {
+    "Сверх нормы на %lld ккал" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تجاوز بمقدار %lld سعرة"
+            "value" : "فوق الهدف بـ%lld سعرة"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld kcal zu viel"
+            "value" : "%lld kcal über dem Ziel"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld kcal over"
+            "value" : "%lld kcal over goal"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld kcal de más"
+            "value" : "%lld kcal sobre la meta"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld kcal de trop"
+            "value" : "%lld kcal au-dessus de l’objectif"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "חריגה של %lld קק\"ל"
+            "value" : "%lld קק\"ל מעל היעד"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld kcal a mais"
+            "value" : "%lld kcal acima da meta"
           }
         }
       }
@@ -58580,18 +58580,18 @@
         }
       }
     },
-    "Сегодня перебор" : {
+    "Сегодня сверх нормы" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Over goal today"
+            "value" : "اليوم فوق الهدف"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Over goal today"
+            "value" : "Heute über dem Ziel"
           }
         },
         "en" : {
@@ -58603,25 +58603,25 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Over goal today"
+            "value" : "Hoy por encima de la meta"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Over goal today"
+            "value" : "Au-dessus de l’objectif aujourd’hui"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Over goal today"
+            "value" : "היום מעל היעד"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Over goal today"
+            "value" : "Hoje acima da meta"
           }
         }
       }

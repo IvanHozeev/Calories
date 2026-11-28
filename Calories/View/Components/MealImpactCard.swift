@@ -14,7 +14,7 @@ struct MealImpactCard: View {
     /// разрядов по языку — «2 547», а не «2547», как на кольце «Сегодня».
     private var headline: Text {
         impact.isOver
-            ? Text("Перебор на \(-impact.remainingAfter) ккал")
+            ? Text("Сверх нормы на \(-impact.remainingAfter) ккал")
             : Text("Останется \(impact.remainingAfter) ккал")
     }
 
@@ -44,7 +44,7 @@ struct MealImpactCard: View {
                     .font(.app(.subheadline, weight: .semibold))
                     .monospacedDigit()
                     // Перебор — тем красным, которым он нарисован в кольце.
-                    .foregroundStyle(impact.isOver ? ProgressRing.overColors[0] : Color.primary)
+                    .foregroundStyle(impact.isOver ? ProgressRing.overColor : Color.primary)
                     .contentTransition(.numericText())
                 if let proteinLine {
                     proteinLine

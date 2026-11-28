@@ -158,7 +158,7 @@ final class FoodEntry: Identifiable {
     var components: [EntryComponent] {
         get {
             guard let componentsData else { return [] }
-            return (try? JSONDecoder().decode([EntryComponent].self, from: componentsData)) ?? []
+            return ComponentsCache.shared.parts(for: self, data: componentsData)
         }
         set {
             componentsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue)
@@ -180,6 +180,34 @@ final class FoodEntry: Identifiable {
             fat = newValue.fat
             carbs = newValue.carbs
         }
+    }
+}
+
+/// Разобранный состав записей, чтобы не разбирать JSON на каждое обращение.
+///
+/// Состав читают подряд и много: «Как обычно» проходит по полугоду записей и трогает
+/// каждую по несколько раз. Пока разбор шёл на каждое обращение, на 900 записях один такой
+/// расчёт стоил 41 мс главного потока, а экран добавления еды делал их по два на отрисовку.
+///
+/// Не свойством модели: схему данных это не трогает, а запись в свойство `@Model` из
+/// геттера во время отрисовки заставила бы SwiftUI перерисовывать экран по кругу.
+/// Ключ — объект записи, а ответ принимается, только если байты те же: поменяли состав —
+/// разбираем заново, а занял освободившийся адрес другой объект с теми же байтами — состав
+/// у него тот же.
+private nonisolated final class ComponentsCache: @unchecked Sendable {
+    static let shared = ComponentsCache()
+
+    private let lock = NSLock()
+    private var cache: [ObjectIdentifier: (data: Data, parts: [EntryComponent])] = [:]
+
+    func parts(for owner: AnyObject, data: Data) -> [EntryComponent] {
+        let key = ObjectIdentifier(owner)
+        lock.lock()
+        defer { lock.unlock() }
+        if let hit = cache[key], hit.data == data { return hit.parts }
+        let parts = (try? JSONDecoder().decode([EntryComponent].self, from: data)) ?? []
+        cache[key] = (data, parts)
+        return parts
     }
 }
 

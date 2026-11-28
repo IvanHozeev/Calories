@@ -10,7 +10,9 @@ struct AddEntryView: View {
 
     @State private var selectedDate: Date
     @State private var searchText = ""
-    @State private var debouncedSearch = ""
+    /// Что показано по запросу: считается вместе с буквой, см. `SearchResults`.
+    @State private var results = SearchResults()
+    @State private var usualMeals = UsualMealsCache()
     /// Номер захода в поиск для журнала: меняется, когда строка начинается
     /// с пустой, и общий у всех показов и выбора этого захода.
     @State private var searchSession = UUID()
@@ -30,6 +32,8 @@ struct AddEntryView: View {
     /// Раскрыта ли строка поиска. Отдельно от `searchFocused`: то читает состояние
     /// у системы, а этим мы им управляем — возвращаем курсор после добавления.
     @State private var searchPresented = false
+    /// Курсор в строке поиска: им его и возвращаем, не закрывая сам поиск.
+    @FocusState private var searchFieldFocused: Bool
     /// Открыт выбор даты и времени приёма.
     @State private var showingWhen = false
     /// Продукт ушёл в приём пищи — список наверх, а курсор в поиск, если он там был.
@@ -69,34 +73,12 @@ struct AddEntryView: View {
     /// сеть дёргаем только когда о ней попросили, а не на каждую букву.
     @State private var wantsOnlineSearch = false
 
-    /// Кэш разбора запроса, чтобы не парсить строку при каждом нажатии клавиши.
-    ///
-    /// Коробка-класс, а не кортеж в `@State`: кэш пишется прямо из `body`, а
-    /// запись в состояние во время отрисовки SwiftUI считает неопределённым
-    /// поведением (фиолетовое «Modifying state during view update»). Поля
-    /// класса состоянием не являются — запись в них экран не перерисовывает,
-    /// да и не должна: это только кэш.
-    @State private var parsedQueryCache = ParsedQueryCache()
-    /// Результат быстрого добавления, вычисляемый в фоне.
-    @State private var quickAddsResult: [QuickAdd] = []
-    /// Задача пересчёта быстрых добавлений с debounce — отменяется при каждом
-    //  новом символе, чтобы клавиатура не лагала.
-    @State private var quickAddsTask: Task<Void, Never>? = nil
-    /// Кэш топ-сопоставлений, вычисляемый с debounce — не на каждую букву,
-    /// а после паузы в наборе.
-    @State private var topMatches: [TopMatch] = []
-    @State private var topMatchesTask: Task<Void, Never>? = nil
-    /// Кэш совпадений приёмов и блюд — пересчитывается только после паузы в
-    /// вводе, а не при каждом рендере. Иначе поиск подлагивает на длинной
-    /// истории дневника.
-    @State private var usualMatchesCache: [UsualMatch] = []
     /// Привычные порции продуктов по истории — считаются один раз при
     /// открытии: история за время листа не меняется, а строк продуктов
     /// в базе сотни, и считать для каждой заново было бы дорого.
     @State private var usualPortions: [String: Double] = [:]
     /// Что ели вчера около этого часа — первой строкой листа.
     @State private var yesterdayEntry: FoodEntry?
-    @State private var dishMatchesCache: [DishMatch] = []
 
     /// Что показываем на экране порции.
     ///
@@ -183,338 +165,52 @@ struct AddEntryView: View {
         items.map(\.name).joined(separator: ", ")
     }
 
-    /// Пока ищут, сегмент не участвует: искать нужно везде сразу, а не заставлять
-    /// человека перебирать вкладки, чтобы наткнуться на свой же продукт.
-    private var isSearching: Bool {
-        !debouncedSearch.trimmingCharacters(in: .whitespaces).isEmpty
-    }
+    private var isSearching: Bool { results.isSearching }
 
-    /// Разобранный запрос: «творог 5% 180» — это продукт, жирность и вес.
-    ///
-    /// Кэшируется по строке поиска: клавиатура вызывает это свойство при
-    /// каждой букве, а паттерн не меняется — нет смысла парсить заново.
-    private var parsedQuery: [FoodQuery.Item] {
-        if parsedQueryCache.search == debouncedSearch {
-            return parsedQueryCache.items
+    /// Недавнее: без поиска — прямо из дневника, при поиске — отфильтрованное снимком.
+    private var shownRecentFoods: [FoodItem] { isSearching ? results.recentFoods : store.recentFoods }
+    private var shownRecentDishes: [Dish] { isSearching ? results.recentDishes : store.recentDishes }
+
+    /// Всё, что меняется вместе с набранной буквой, меняется одним разом: снимок
+    /// считается здесь же, и экран перерисовывается один раз, с готовым списком.
+    private func setQuery(_ text: String) {
+        guard text != searchText else { return }
+        // Сетевой поиск ходит в сеть только по просьбе: новый запрос её отменяет.
+        wantsOnlineSearch = false
+        if searchText.trimmingCharacters(in: .whitespaces).isEmpty,
+           !text.trimmingCharacters(in: .whitespaces).isEmpty {
+            searchSession = UUID()
         }
-        let items = FoodQuery.parse(debouncedSearch)
-        parsedQueryCache.search = debouncedSearch
-        parsedQueryCache.items = items
-        return items
-    }
-
-    /// По чему ищем продукты. Количество из запроса убираем: продукт
-    /// называется «Творог 5%», а не «Творог 5% 180». Процент остаётся — он
-    /// часть названия и различает продукты.
-    private var effectiveSearchTerm: String {
-        let trimmed = debouncedSearch.trimmingCharacters(in: .whitespaces)
-        guard let first = parsedQuery.first,
-              first.hasQuantity,
-              !first.name.trimmingCharacters(in: .whitespaces).isEmpty
-        else { return trimmed }
-        return first.name
-    }
-
-    private var filteredCustomFoods: [FoodItem] {
-        guard !effectiveSearchTerm.isEmpty else {
-            return store.customFoods
+        // Пустая строка — новый контекст: забываем, что добавлено из прошлой фразы.
+        if text.trimmingCharacters(in: .whitespaces).isEmpty {
+            consumedQueryNames.removeAll()
         }
-        return store.customFoods.filter { $0.matches(effectiveSearchTerm) }
+        searchText = text
+        refreshResults()
     }
 
-    private var filteredBuiltInFoods: [FoodItem] {
-        guard !effectiveSearchTerm.isEmpty else {
-            return FoodDatabase.items
+    /// Пересчитать показанное: после буквы, а также когда продукт сохранили, поправили
+    /// или удалили, не меняя запроса.
+    private func refreshResults() {
+        results = SearchResults.make(text: searchText, store: store) { usualMeals.all(store) }
+    }
+
+    /// Записать в журнал поиска, что показали, — после паузы в наборе, а не на букву:
+    /// иначе каждый продукт под первой буквой считался бы показанным и невыбранным.
+    private func logShown() async {
+        guard results.isSearching else { return }
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        if !results.itemsWithQuantity.isEmpty {
+            SearchEventLog.shared.log(SearchEvent(
+                id: UUID(), query: results.term,
+                shown: results.quickAdds.map { ShownItem(name: $0.food.name, percent: $0.percent, source: "catalog", rank: nil) },
+                selected: nil, selectedGrams: nil, timestamp: Date(), session: searchSession))
         }
-        return FoodDatabase.search(effectiveSearchTerm)
-    }
-
-    private var filteredDishes: [Dish] {
-        guard !effectiveSearchTerm.isEmpty else {
-            return store.dishes
-        }
-        return store.dishes.filter { $0.name.localizedCaseInsensitiveContains(effectiveSearchTerm) }
-    }
-
-    /// Недавнее тоже фильтруется запросом: раньше оно просто исчезало при вводе,
-    /// хотя чаще всего искомое лежит именно там.
-    private var recentFoodItems: [FoodItem] {
-        let query = effectiveSearchTerm
-        guard !query.isEmpty else { return store.recentFoods }
-        return store.recentFoods.filter { $0.matches(query) }
-    }
-
-    private var recentDishItems: [Dish] {
-        let query = effectiveSearchTerm
-        guard !query.isEmpty else { return store.recentDishes }
-        return store.recentDishes.filter { $0.name.localizedCaseInsensitiveContains(query) }
-    }
-
-    // MARK: - Лучшие совпадения
-
-    private enum TopMatch: Identifiable {
-        case food(FoodItem, savable: Bool)
-        case dish(Dish)
-
-        var id: String {
-            switch self {
-            case .food(let food, _): return "food-\(food.id.uuidString)"
-            case .dish(let dish):    return "dish-\(dish.id.uuidString)"
-            }
-        }
-        var name: String {
-            switch self {
-            case .food(let food, _): return food.name
-            case .dish(let dish):    return dish.name
-            }
-        }
-        var isDish: Bool { if case .dish = self { return true } else { return false } }
-    }
-
-    /// Насколько название совпадает с запросом: 0 — целиком, 1 — начинается
-    /// с него, 2 — с него начинается одно из слов. Остальное — не совпадение.
-    private static func matchRank(_ name: String, _ query: String) -> Int? {
-        let name = name.lowercased(), query = query.lowercased()
-        if name == query { return 0 }
-        if name.hasPrefix(query) { return 1 }
-        if name.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).contains(where: { $0.hasPrefix(query) }) { return 2 }
-        return nil
-    }
-
-    /// Совпадения по названию — поверх секций по источникам.
-    ///
-    /// Раньше на «Хумус» первым шло «Недавнее» с «Хумус туна тирас», потом
-    /// «Мои блюда» с тем же, а сам хумус из базы — только после прокрутки:
-    /// секции шли по источникам, а не по тому, насколько похоже название.
-    /// Сверху теперь то, что названо ровно так или начинается с запроса;
-    /// продукты раньше блюд, короткие названия раньше длинных.
-    ///
-    /// Вычисляется с debounce (см. .onChange(of: debouncedSearch) ниже),
-    /// чтобы не пересчитывать на каждую букву.
-
-    private func notOnTop<T>(_ items: [T], _ name: (T) -> String) -> [T] {
-        guard isSearching else { return items }
-        let top = topMatchNames
-        return items.filter { !top.contains(name($0).lowercased()) }
-    }
-    private var shownRecentFoods: [FoodItem] { notOnTop(recentFoodItems) { $0.name } }
-    private var shownRecentDishes: [Dish] { notOnTop(recentDishItems) { $0.name } }
-    private var shownDishes: [Dish] { notInRecent(notOnTop(filteredDishes) { $0.name }) { $0.name } }
-    private var shownCustomFoods: [FoodItem] { notInRecent(notOnTop(filteredCustomFoods) { $0.name }) { $0.name } }
-    private var shownBuiltInFoods: [FoodItem] { notInRecent(notOnTop(filteredBuiltInFoods) { $0.name }) { $0.name } }
-
-    /// Что уже стоит в «Недавнем»: ниже, в категориях, второй раз не повторяем.
-    /// «Принив хамуциет» в «Недавнем» и тут же в «Напитках» читался как два
-    /// разных продукта.
-    private func notInRecent<T>(_ items: [T], _ name: (T) -> String) -> [T] {
-        guard isSearching else { return items }
-        let recent = Set((shownRecentFoods.map(\.name) + shownRecentDishes.map(\.name)).map { $0.lowercased() })
-        guard !recent.isEmpty else { return items }
-        return items.filter { !recent.contains(name($0).lowercased()) }
-    }
-
-    /// Имена, уже показанные сверху, — ниже в секциях источников их не повторяем.
-    private var topMatchNames: Set<String> {
-        Set(topMatches.map { $0.name.lowercased() })
-    }
-
-    // MARK: - Быстрое добавление
-
-    /// Продукт и порция, найденные из фразы целиком. Один тап — и позиция в
-    /// приёме, без экрана порции: количество человек уже назвал.
-    private struct QuickAdd: Identifiable {
-        let food: FoodItem
-        let grams: Double
-        /// По какому названию его искали — для идентификатора строки, когда
-        /// в одной фразе несколько продуктов.
-        let queryName: String
-        /// Жирность из запроса — для лога выборов (ранкер на признаках).
-        let percent: Double?
-
-        var id: String { "\(food.id.uuidString)-\(queryName)" }
-    }
-
-    private var quickAdds: [QuickAdd] {
-        quickAddsResult
-    }
-
-    /// Пересчитывает быстрые добавления в фоне, чтобы не блокировать клавиатуру.
-    ///
-    /// Вызывается после срабатывания дебаунса строки поиска. Каталоговый поиск
-    /// и ранжирование уходят в `Task.detached`; свои и недавние продукты — их
-    /// обычно мало — ранжируются на главном потоке уже после возвращения.
-    private func recomputeQuickAdds() {
-        let items = parsedQuery
-        let itemsWithQuantity = items.filter {
-            $0.hasQuantity && !$0.name.trimmingCharacters(in: .whitespaces).isEmpty
-        }
-        guard !itemsWithQuantity.isEmpty else {
-            quickAddsResult = []
-            return
-        }
-
-        Task.detached(priority: .userInitiated) {
-            // Фон: ищем лучший каталоговый продукт для каждой позиции.
-            let catalogMatches: [FoodQuery.Item: CatalogFood] = Dictionary(
-                uniqueKeysWithValues: itemsWithQuantity.compactMap { item in
-                    guard let catalog = Self.bestCatalogMatch(for: item) else { return nil }
-                    return (item, catalog)
-                }
-            )
-
-            await MainActor.run {
-                // Сохраняем ссылку на自己, чтобы не удерживать view в замыкании.
-                let customFoods = store.customFoods
-                let recentFoods = store.recentFoods
-
-                var adds: [QuickAdd] = []
-
-                for item in itemsWithQuantity {
-                    // Собираем всех подходящих кандидатов из всех источников,
-                    // а не только одного «лучшего». Тогда при «молоко 300»
-                    // покажем все три процента с граммовкой 300, а пользователь
-                    // выберет нужное самим тапом.
-                    var candidates: [(food: FoodItem, source: Int, rank: Int, length: Int, updatedAt: Date?)] = []
-
-                    // Свои продукты — primero, как просит пользователь.
-                    for food in customFoods {
-                        if let percent = item.percent {
-                            let names = [food.name, food.producer ?? ""]
-                            if !FoodQuery.nameContainsPercent(names, percent: percent) {
-                                continue
-                            }
-                        }
-                        guard let rank = FoodQuery.rank(query: item.name,
-                                                        name: food.name,
-                                                        producer: food.producer)
-                        else { continue }
-                        candidates.append((food, 0, rank, food.name.count, food.updatedAt))
-                    }
-                    // Недавние — следующие.
-                    for food in recentFoods {
-                        if let percent = item.percent {
-                            let names = [food.name, food.producer ?? ""]
-                            if !FoodQuery.nameContainsPercent(names, percent: percent) {
-                                continue
-                            }
-                        }
-                        guard let rank = FoodQuery.rank(query: item.name,
-                                                        name: food.name,
-                                                        producer: food.producer)
-                        else { continue }
-                        candidates.append((food, 1, rank, food.name.count, food.updatedAt))
-                    }
-                    // Каталог — в последнюю очередь.
-                    if let catalog = catalogMatches[item],
-                       let food = FoodDatabase.item(for: catalog) {
-                        if let percent = item.percent {
-                            let names = [catalog.localizedName, catalog.en]
-                                + (catalog.ru.map { [$0] } ?? [])
-                                + (catalog.aliases ?? [])
-                            if !FoodQuery.nameContainsPercent(names, percent: percent) {
-                                // пропускаем
-                            } else {
-                                let rank = Self.catalogRank(item.name, catalog) ?? 0
-                                candidates.append((food, 2, rank, catalog.localizedName.count, nil))
-                            }
-                        } else {
-                            let rank = Self.catalogRank(item.name, catalog) ?? 0
-                            candidates.append((food, 2, rank, catalog.localizedName.count, nil))
-                        }
-                    }
-
-                    // Сортируем: свой primero, потом по точности совпадения,
-                    // потом по популярности (выбирали чаще — выше), потом по свежести
-                    // (недавнее выше — иначе старое блюдо с накопленнойpopularity
-                    // вытесняет то, что ели вчера), потом по длине.
-                    candidates.sort {
-                        if $0.source != $1.source { return $0.source < $1.source }
-                        if $0.rank != $1.rank { return $0.rank < $1.rank }
-                        let popA = SearchEventLog.shared.popularityScore(for: $0.food.name)
-                        let popB = SearchEventLog.shared.popularityScore(for: $1.food.name)
-                        if popA != popB { return popA > popB }
-                        switch ($0.updatedAt, $1.updatedAt) {
-                        case let (dA?, dB?):
-                            if dA != dB { return dA > dB }
-                        case (nil, _?):
-                            return false
-                        case (_?, nil):
-                            return true
-                        default: break
-                        }
-                        return $0.length < $1.length
-                    }
-
-                    // Если первый кандидат — точное совпадение, показываем только его,
-                    // а не все продукты, в названии которых есть слово из запроса.
-                    if let first = candidates.first, first.rank == 0 {
-                        if let grams = item.grams(defaultGrams: first.food.defaultGrams) {
-                            adds.append(QuickAdd(food: first.food, grams: grams,
-                                                 queryName: item.name, percent: item.percent))
-                        }
-                    } else {
-                        // Берём до трёх уникальных вариантов для выбора.
-                        var added = 0
-                        var itemSeen = Set<String>()
-                        for cand in candidates where added < 3 {
-                            guard let grams = item.grams(defaultGrams: cand.food.defaultGrams),
-                                  itemSeen.insert(cand.food.name.lowercased()).inserted
-                            else { continue }
-                            adds.append(QuickAdd(food: cand.food, grams: grams,
-                                                 queryName: item.name, percent: item.percent))
-                            added += 1
-                        }
-                    }
-                }
-
-                // Логируем показ быстрого добавления для ранкера на признаках.
-                SearchEventLog.shared.log(SearchEvent(
-                    id: UUID(),
-                    query: effectiveSearchTerm,
-                    shown: adds.map { ShownItem(name: $0.food.name, percent: $0.percent, source: "catalog", rank: nil) },
-                    selected: nil,
-                    selectedGrams: nil,
-                    timestamp: Date(),
-                    session: searchSession
-                ))
-
-                withAnimation(.default) { quickAddsResult = adds }
-            }
-        }
-    }
-
-    /// Лучший каталоговый продукт под запрос — можно считать в фоне:
-    /// всё, что здесь используется, — `Sendable`.
-    private nonisolated static func bestCatalogMatch(for item: FoodQuery.Item) -> CatalogFood? {
-        var best: (food: CatalogFood, rank: Int)?
-        for catalog in FoodCatalog.search(item.name, limit: 10) {
-            // Процент — жёсткое ограничение: «молоко 3%» не должно показать
-            // «молоко 1.5%».
-            if let percent = item.percent {
-                let names = [catalog.en, catalog.localizedName]
-                    + (catalog.ru.map { [$0] } ?? [])
-                    + (catalog.aliases ?? [])
-                if !FoodQuery.nameContainsPercent(names, percent: percent) {
-                    continue
-                }
-            }
-            guard let rank = catalogRank(item.name, catalog) else { continue }
-            if best == nil || rank < best!.rank {
-                best = (catalog, rank)
-            }
-        }
-        return best?.food
-    }
-
-    /// Лучший продукт под разобранную фразу.
-    ///
-    /// Сначала база: её поиск уже знает русские и английские названия и
-    /// синонимы, поэтому «творог 5» находится и при английском интерфейсе.
-    private nonisolated static func catalogRank(_ query: String, _ food: CatalogFood) -> Int? {
-        var names = [food.en, food.localizedName]
-        if let ru = food.ru { names.append(ru) }
-        names.append(contentsOf: food.aliases ?? [])
-        return FoodQuery.rank(query: query, names: names)
+        SearchEventLog.shared.log(SearchEvent(
+            id: UUID(), query: results.term,
+            shown: results.topMatches.map { ShownItem(name: $0.name, percent: nil, source: $0.isDish ? "dish" : "food", rank: nil) },
+            selected: nil, selectedGrams: nil, timestamp: Date(), session: searchSession))
     }
 
     @ViewBuilder
@@ -556,55 +252,6 @@ struct AddEntryView: View {
         usual.parts.map(\.name).joined(separator: ", ")
     }
 
-    /// Сохранённый приём с запрошенными граммами по частям.
-    private struct UsualMatch: Identifiable {
-        let usual: UsualMeal.Suggestion
-        /// Запрошенные граммы по имени продукта из запроса. nil — оставить медианные из истории.
-        let requestedGrams: [String: Double]?
-
-        var id: String { usual.id }
-    }
-
-    /// Вычислить совпадения приёмов под текущий запрос.
-    private func computeUsualMatches() -> [UsualMatch] {
-        guard isSearching else { return [] }
-        let terms = parsedQuery.map {
-            $0.name.trimmingCharacters(in: .whitespaces).lowercased()
-        }.filter { !$0.isEmpty }
-        guard !terms.isEmpty else { return [] }
-
-        // Запрошенные граммы по имени продукта из запроса.
-        let requestedGrams: [String: Double] = Dictionary(
-            parsedQuery.compactMap { item in
-                guard let g = item.grams(defaultGrams: 100), g > 0 else { return nil }
-                return (item.name.trimmingCharacters(in: .whitespaces).lowercased(), g)
-            },
-            uniquingKeysWith: { $1 }
-        )
-
-        let meals = store.usualMeals(period: nil, days: 180)
-        return meals.filter { meal in
-            meal.parts.contains { part in
-                let partName = part.name.lowercased()
-                return terms.contains { term in partName.contains(term) }
-            }
-        }
-        .map { meal -> UsualMatch in
-            UsualMatch(usual: meal,
-                       requestedGrams: requestedGrams.isEmpty ? nil : requestedGrams)
-        }
-        .sorted {
-            // Недавнее выше: если ели вчера/сегодня — важнее накопленного счёта.
-            // Старое блюдо со 100 повторов не должно вытеснять то, что ели второй день подряд.
-            if $0.usual.lastEaten != $1.usual.lastEaten {
-                return $0.usual.lastEaten > $1.usual.lastEaten
-            }
-            return $0.usual.times > $1.usual.times
-        }
-        .prefix(3)
-        .map { $0 }
-    }
-
     /// Запрошенные граммы для части приёма: ищем по вхождению имени части в термин запроса
     /// или термина в имя части — иначе «молоко» из запроса не найдёт «Молоко 3%» в приёме.
     private func requestedGrams(for part: EntryComponent, in requested: [String: Double]?) -> Double? {
@@ -617,38 +264,6 @@ struct AddEntryView: View {
             return grams
         }
         return nil
-    }
-
-    /// Недавнее блюдо с запрошенными граммами.
-    private struct DishMatch: Identifiable {
-        let dish: Dish
-        /// Запрошенные граммы из поиска. nil — порция по умолчанию блюда.
-        let requestedGrams: Double?
-
-        var id: String { dish.id.uuidString }
-    }
-
-    /// Вычислить совпадения блюд под текущий запрос.
-    private func computeDishMatches() -> [DishMatch] {
-        guard isSearching else { return [] }
-        let terms = parsedQuery.map {
-            $0.name.trimmingCharacters(in: .whitespaces).lowercased()
-        }.filter { !$0.isEmpty }
-        guard !terms.isEmpty else { return [] }
-
-        // Запрошенные граммы из запроса (первые, если их несколько).
-        let requestedGrams: Double? = parsedQuery.compactMap { item in
-            item.grams(defaultGrams: 100)
-        }.first
-
-        return store.dishes.filter { dish in
-            let name = dish.name.lowercased()
-            // Все слова запроса должны быть в имени блюда, а не хотя бы одно.
-            return terms.allSatisfy { term in name.contains(term) }
-        }
-        .sorted { ($0.updatedAt ?? $0.createdAt) > ($1.updatedAt ?? $1.createdAt) }
-        .prefix(3)
-        .map { DishMatch(dish: $0, requestedGrams: requestedGrams) }
     }
 
     /// Части приёма с наложенными запрошенными граммами.
@@ -669,9 +284,9 @@ struct AddEntryView: View {
 
     @ViewBuilder
     private var quickAddSection: some View {
-        let adds = quickAdds
-        let usuals = usualMatchesCache
-        let dishes = dishMatchesCache
+        let adds = results.quickAdds
+        let usuals = results.usualMatches
+        let dishes = results.dishMatches
         // Только то, что секция и правда рисует. Сюда входили ещё совпадения
         // приёмов и записей, которых в секции давно нет, — и при них
         // заголовок «Быстрое добавление» стоял над пустотой.
@@ -699,7 +314,6 @@ struct AddEntryView: View {
                     .onTapGesture { addQuickUsualMeal(match) }
                     .accessibilityIdentifier("quickUsualRow\(index)")
             }
-            .animation(.default, value: usuals.map { $0.id })
         }
 
         quickDishSection(dishes: dishes)
@@ -711,7 +325,6 @@ struct AddEntryView: View {
                     .onTapGesture { quickAdd(add) }
                     .accessibilityIdentifier("quickAddRow\(index)")
             }
-            .animation(.default, value: adds.map { $0.id })
         }
     }
 
@@ -723,7 +336,6 @@ struct AddEntryView: View {
                 .onTapGesture { addQuickDish(match) }
                 .accessibilityIdentifier("quickDishRow\(index)")
         }
-        .animation(.default, value: dishes.map { $0.id })
     }
 
     /// Строка недавнего блюда в быстром добавлении.
@@ -789,12 +401,11 @@ struct AddEntryView: View {
             ),
             grams: grams
         )
-        withAnimation(.snappy) { draftItems.append(item) }
+        draftItems.append(item)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         scrollToTopTicket += 1
         Task { @MainActor in
-            searchText = ""
-            debouncedSearch = ""
+            setQuery("")
             consumedQueryNames.removeAll()
         }
     }
@@ -802,18 +413,15 @@ struct AddEntryView: View {
     /// Добавить недавнюю запись дневника в черновик — один тап.
     private func addQuickMeal(_ entry: FoodEntry) {
         logChoice(entry.name, source: "meal")
-        withAnimation(.snappy) {
-            draftItems.append(contentsOf: entry.components.map {
-                MealItem(name: $0.name, calories: $0.calories,
-                         macros: Macros(protein: $0.protein, fat: $0.fat, carbs: $0.carbs),
-                         grams: $0.grams, pieces: $0.pieces)
-            })
-        }
+        draftItems.append(contentsOf: entry.components.map {
+            MealItem(name: $0.name, calories: $0.calories,
+                     macros: Macros(protein: $0.protein, fat: $0.fat, carbs: $0.carbs),
+                     grams: $0.grams, pieces: $0.pieces)
+        })
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         scrollToTopTicket += 1
         Task { @MainActor in
-            searchText = ""
-            debouncedSearch = ""
+            setQuery("")
             consumedQueryNames.removeAll()
         }
     }
@@ -852,16 +460,13 @@ struct AddEntryView: View {
     /// Запрошенные граммы применяются к частям приёма по совпадению имён.
     private func addQuickUsualMeal(_ match: UsualMatch) {
         logChoice(partsName(match.usual), source: "usual")
-        withAnimation(.snappy) {
-            draftItems.append(contentsOf: scaledParts(for: match))
-        }
+        draftItems.append(contentsOf: scaledParts(for: match))
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
         // Весь приём добавлен разом — фраза закончена, чистим поиск и скроллим к черновику.
         scrollToTopTicket += 1
         Task { @MainActor in
-            searchText = ""
-            debouncedSearch = ""
+            setQuery("")
             consumedQueryNames.removeAll()
         }
     }
@@ -891,13 +496,13 @@ struct AddEntryView: View {
             macros: add.food.macrosPer100g.portion(grams: add.grams),
             grams: add.grams
         )
-        withAnimation(.snappy) { draftItems.append(item) }
+        draftItems.append(item)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
         // Логируем выбор для ранкера на признаках.
         SearchEventLog.shared.log(SearchEvent(
             id: UUID(),
-            query: effectiveSearchTerm,
+            query: results.term,
             shown: [],
             selected: ShownItem(name: add.food.name, percent: add.percent, source: "catalog", rank: nil),
             selectedGrams: add.grams,
@@ -907,17 +512,13 @@ struct AddEntryView: View {
 
         consumedQueryNames.insert(add.queryName)
         // Продукты из разобранной фразы, которые ещё предстоит добавить.
-        let pending = parsedQuery.filter {
-            $0.hasQuantity && !$0.name.trimmingCharacters(in: .whitespaces).isEmpty
-                && !consumedQueryNames.contains($0.name)
-        }
+        let pending = results.itemsWithQuantity.filter { !consumedQueryNames.contains($0.name) }
         if pending.isEmpty {
             // Все продукты фразы добавлены — скроллим кверху, показываем приём,
             // чистим поиск.
             scrollToTopTicket += 1
             Task { @MainActor in
-                searchText = ""
-                debouncedSearch = ""
+                setQuery("")
                 consumedQueryNames.removeAll()
             }
         }
@@ -943,7 +544,7 @@ struct AddEntryView: View {
 
     @ViewBuilder
     private var topMatchesSection: some View {
-        let matches = topMatches
+        let matches = results.topMatches
         if !matches.isEmpty {
             Section("Совпадения") {
                 ForEach(matches) { match in
@@ -958,9 +559,7 @@ struct AddEntryView: View {
                             .onTapGesture { openServing(.dish(dish)) }
                     }
                 }
-                .animation(.default, value: topMatches.map { $0.id })
             }
-            .animation(.default, value: topMatches.map { $0.id })
         }
     }
 
@@ -994,7 +593,6 @@ struct AddEntryView: View {
                         .contentShape(Rectangle())
                         .onTapGesture { openServing(.food(food, grams: usualGrams(food), savable: true, quickSave: false)) }
                 }
-                .animation(.default, value: offResults.map { $0.id })
             }
         }
     }
@@ -1027,7 +625,7 @@ struct AddEntryView: View {
                 browseSections
             }
             .onChange(of: scrollToTopTicket) { _, _ in
-                withAnimation { scroll.scrollTo(Self.draftAnchor, anchor: .top) }
+                scroll.scrollTo(Self.draftAnchor, anchor: .top)
             }
             .glassRow()
             // Своя подложка вместо системной: при раскрытии строки поиска система
@@ -1042,97 +640,16 @@ struct AddEntryView: View {
             // Размещение выбирает система: на iOS 26 она сама кладёт строку
             // вниз, к большому пальцу, — туда, где к ней и возвращаются после
             // каждого добавленного продукта.
-            .searchable(text: $searchText,
+            .searchable(text: Binding(get: { searchText }, set: { setQuery($0) }),
                         isPresented: $searchPresented,
                         prompt: "Поиск еды")
+            .searchFocused($searchFieldFocused)
             // Шапку при поиске не прятать. По умолчанию система убирает её на
             // время поиска — вместе с названием «Приём пищи», временем и
             // крестиком, — и над составом оставалась пустая полоса, а экран
             // переставал говорить, что это за экран.
             .searchPresentationToolbarBehavior(.avoidHidingContent)
-            // Сетевой поиск ходит в сеть только на своей вкладке. Раньше он уходил
-            // на каждое нажатие клавиши, даже когда искали в своих продуктах.
-            .onChange(of: searchText) { oldValue, newValue in
-                wantsOnlineSearch = false
-                if oldValue.trimmingCharacters(in: .whitespaces).isEmpty,
-                   !newValue.trimmingCharacters(in: .whitespaces).isEmpty {
-                    searchSession = UUID()
-                }
-                // Новый запрос — новый контекст: сбрасываем отслеживание
-                // продуктов из разобранной фразы.
-                if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
-                    consumedQueryNames.removeAll()
-                }
-            }
-            // Быстрые добавления считаем в фоне с задержкой после окончания
-            // ввода — не на каждый символ, иначе клавиатура лагает. Каждый новый
-            // символ отменяет предыдущую задачу.
-            .onChange(of: debouncedSearch) { _, _ in
-                quickAddsTask?.cancel()
-                quickAddsTask = Task {
-                    try? await Task.sleep(for: .milliseconds(150))
-                    guard !Task.isCancelled else { return }
-                    recomputeQuickAdds()
-                    // Совпадения приёмов и блюд тоже считаем с дебаунсом, а не
-                    /// при каждом рендере — иначе поиск подлагивает на длинной
-                    // истории дневника.
-                    await MainActor.run {
-                        usualMatchesCache = computeUsualMatches()
-                        dishMatchesCache = computeDishMatches()
-                    }
-                }
-                // Топ-сопоставления считаем с таким же дебаунсом — не на каждую
-                // букву, а после паузы в наборе.
-                topMatchesTask?.cancel()
-                topMatchesTask = Task {
-                    try? await Task.sleep(for: .milliseconds(150))
-                    guard !Task.isCancelled else { return }
-                    let query = effectiveSearchTerm
-                    guard !query.isEmpty else {
-                        await MainActor.run { topMatches = [] }
-                        return
-                    }
-                    var seen = Set<String>()
-                    var candidates: [(TopMatch, Int)] = []
-                    // Вложенная функция изоляцию задачи не наследует: без
-                    // явного @MainActor она считалась неизолированной, и обращение
-                    // к имени и ранжированию шло мимо главного потока.
-                    @MainActor func consider(_ match: TopMatch) {
-                        guard let rank = Self.matchRank(match.name, query), rank <= 1 else { return }
-                        guard seen.insert(match.name.lowercased()).inserted else { return }
-                        candidates.append((match, rank))
-                    }
-                    filteredBuiltInFoods.forEach { consider(.food($0, savable: true)) }
-                    filteredCustomFoods.forEach { consider(.food($0, savable: false)) }
-                    recentFoodItems.forEach { consider(.food($0, savable: false)) }
-                    filteredDishes.forEach { consider(.dish($0)) }
-                    recentDishItems.forEach { consider(.dish($0)) }
-                    let result = candidates
-                        .sorted {
-                            if $0.1 != $1.1 { return $0.1 < $1.1 }
-                            if $0.0.isDish != $1.0.isDish { return !$0.0.isDish }
-                            return $0.0.name.count < $1.0.name.count
-                        }
-                        .prefix(6)
-                        .map(\.0)
-                    await MainActor.run {
-                        withAnimation(.default) { topMatches = result }
-                        // Логируем показ топ-сопоставлений для ранкера на признаках.
-                        SearchEventLog.shared.log(SearchEvent(
-                            id: UUID(),
-                            query: query,
-                            shown: result.map { match in
-                                ShownItem(name: match.name, percent: nil,
-                                          source: match.isDish ? "dish" : "food", rank: nil)
-                            },
-                            selected: nil,
-                            selectedGrams: nil,
-                            timestamp: Date(),
-                            session: searchSession
-                        ))
-                    }
-                }
-            }
+            .task(id: results.query) { await logShown() }
             .task(id: "\(wantsOnlineSearch)|\(searchText)") {
                 await searchOnlineIfNeeded()
             }
@@ -1174,6 +691,10 @@ struct AddEntryView: View {
             .sheet(item: $editingDish) { dish in
                 NewDishSheet(store: store, editingDish: dish)
             }
+            // Продукт или рецепт поправили или завели — запрос тот же, а список другой.
+            .onChange(of: editingFood == nil && editingDish == nil && !showingScanner) { _, closed in
+                if closed { refreshResults() }
+            }
             } // ScrollViewReader
         }
     }
@@ -1187,11 +708,10 @@ struct AddEntryView: View {
         guard resumeSearchAfterAdd else { return }
         resumeSearchAfterAdd = false
         if searchWasFocused {
-            // Строка поиска за время порции могла остаться «раскрытой» и без
-            // курсора — тогда повторное true ничего не меняет. Сбрасываем и
-            // раскрываем заново, чтобы клавиатура действительно поднялась.
-            searchPresented = false
-            Task { @MainActor in searchPresented = true }
+            // Только курсор. Раньше поиск закрывали и раскрывали заново — клавиатура
+            // уезжала и тут же выезжала обратно на каждом добавленном продукте.
+            searchPresented = true
+            Task { @MainActor in searchFieldFocused = true }
         }
         scrollToTopTicket += 1
     }
@@ -1334,11 +854,7 @@ struct AddEntryView: View {
         if !draftItems.isEmpty {
             HStack(spacing: 12) {
                 Button("Отмена") {
-                    // С анимацией: список набранного и полоса кнопок уходят
-                    // плавно, как при снятии одного продукта. Без вопроса
-                    // перед стиранием это единственное, что смягчает резкое
-                    // исчезновение всего приёма.
-                    withAnimation(.snappy) { draftItems.removeAll() }
+                    draftItems.removeAll()
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 }
                 .buttonStyle(.glass)
@@ -1376,13 +892,11 @@ struct AddEntryView: View {
     /// считаем — это обычный ход событий, а не сбой, и показывать по ней
     /// «нет сети» нельзя.
     private func searchOnlineIfNeeded() async {
-        debouncedSearch = searchText
         guard wantsOnlineSearch else {
             isSearchingOFF = false
             return
         }
         guard !searchText.isEmpty else {
-            debouncedSearch = ""
             offResults = []
             noNetwork = false
             isSearchingOFF = false
@@ -1487,9 +1001,7 @@ struct AddEntryView: View {
                         .font(.app(.headline, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(.primary)
-                        .contentTransition(.numericText())
                 }
-                .animation(.easeInOut(duration: 0.2), value: draftTotalCalories)
             }
             .id(Self.draftAnchor)
         }
@@ -1498,11 +1010,6 @@ struct AddEntryView: View {
 
 
 
-
-    /// Недавние приёмы пищи целиком — из нескольких продуктов.
-    private var recentMeals: [FoodEntry] {
-        store.recentMeals()
-    }
 
     /// Всё, из чего выбирают продукт: переключатель источника и секции с ними.
     @ViewBuilder
@@ -1539,9 +1046,7 @@ struct AddEntryView: View {
             MealSuggestionsView(store: store,
                                 draftItems: $draftItems,
                                 onAdd: { items in
-                                    withAnimation(.snappy) {
-                                        draftItems.append(contentsOf: items)
-                                    }
+                                    draftItems.append(contentsOf: items)
                                     scrollToTopTicket += 1
                                 },
                                 onOpenPair: { pair in
@@ -1573,9 +1078,9 @@ struct AddEntryView: View {
             }
         }
 
-        if isSearching, !shownDishes.isEmpty {
+        if isSearching, !results.dishes.isEmpty {
             Section {
-                ForEach(shownDishes) { dish in
+                ForEach(results.dishes) { dish in
                     dishRow(dish)
                         .contentShape(Rectangle())
                         .onTapGesture { openServing(.dish(dish)) }
@@ -1584,6 +1089,7 @@ struct AddEntryView: View {
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) {
                                 store.deleteDish(dish)
+                                refreshResults()
                             } label: {
                                 Image(systemName: "trash")
                             }
@@ -1609,15 +1115,16 @@ struct AddEntryView: View {
         // там порядок и есть смысл: сверху последнее съеденное, и
         // группировка сломала бы именно то, ради чего туда заходят.
         if isSearching {
-            ForEach(FoodCategory.grouped(shownCustomFoods), id: \.0) { category, foods in
+            ForEach(results.customGroups) { group in
                 Section {
-                    ForEach(foods) { food in
+                    ForEach(group.foods) { food in
                         foodRow(food)
                             .contentShape(Rectangle())
                             .onTapGesture { openServing(.food(food, grams: usualGrams(food), savable: false, quickSave: true)) }
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) {
                                 store.deleteCustomFood(food)
+                                refreshResults()
                             } label: {
                                 Image(systemName: "trash")
                             }
@@ -1634,10 +1141,9 @@ struct AddEntryView: View {
                         }
                     }
                 } header: {
-                    Label(category.title, systemImage: category.icon)
+                    Label(group.category.title, systemImage: group.category.icon)
                 }
             }
-            .animation(.default, value: shownCustomFoods.map { $0.id })
         }
 
         if isSearching, wantsOnlineSearch {
@@ -1649,28 +1155,26 @@ struct AddEntryView: View {
         // если внешний поиск понадобится снова, достаточно вернуть вход.
 
         if isSearching {
-            if filteredBuiltInFoods.isEmpty {
+            if results.builtInIsEmpty {
                 Section("База продуктов") {
                     Text("Ничего не найдено")
                         .foregroundStyle(.secondary)
                 }
-                .animation(.default, value: shownBuiltInFoods.isEmpty)
             } else {
                 // База разложена по категориям, а не идёт одним списком из
                 // шести десятков строк. Отдельного контрола для этого не нужно:
                 // заголовки секций сами работают навигацией.
-                ForEach(FoodCategory.grouped(shownBuiltInFoods), id: \.0) { category, foods in
+                ForEach(results.builtInGroups) { group in
                     Section {
-                        ForEach(foods) { food in
+                        ForEach(group.foods) { food in
                             foodRow(food)
                                 .contentShape(Rectangle())
                                 .onTapGesture { openServing(.food(food, grams: usualGrams(food), savable: true, quickSave: true)) }
                         }
                     } header: {
-                        Label(category.title, systemImage: category.icon)
+                        Label(group.category.title, systemImage: group.category.icon)
                     }
                 }
-                .animation(.default, value: shownBuiltInFoods.map { $0.id })
             }
         }
     }
@@ -1806,7 +1310,7 @@ struct AddEntryView: View {
     /// большая часть того, что человек на самом деле выбирал. Пишем только
     /// во время поиска: выбор без запроса ничего не говорит о сортировке.
     private func logChoice(_ name: String, percent: Double? = nil, source: String, grams: Double? = nil) {
-        let query = effectiveSearchTerm
+        let query = results.term
         guard !query.isEmpty else { return }
         SearchEventLog.shared.log(SearchEvent(
             id: UUID(),
@@ -1832,8 +1336,7 @@ struct AddEntryView: View {
         // экрана порции схлопывал весь лист приёма: SwiftUI пересобирал
         // иерархию поиска под уезжающим экраном.
         Task { @MainActor in
-            searchText = ""
-            debouncedSearch = ""
+            setQuery("")
         }
         resumeSearchAfterAdd = true
     }
@@ -1869,26 +1372,13 @@ struct AddEntryView: View {
         finish()
     }
 
-    /// Раскладывает продукты по категориям в порядке самого перечисления —
-    /// он осмысленный (мясо, рыба, молочное...), в отличие от алфавитного.
-    /// Пусто ли на экране при текущем запросе.
-    private var currentSourceIsEmpty: Bool {
-        if isSearching {
-            return recentFoodItems.isEmpty && recentDishItems.isEmpty
-                && filteredCustomFoods.isEmpty && filteredDishes.isEmpty
-                && filteredBuiltInFoods.isEmpty
-        }
-        // Без поиска на экране недавнее и подсказки: пусто, когда пусто и то
-        // и другое.
-        return recentFoodItems.isEmpty && recentDishItems.isEmpty
-    }
-
     private func isSaved(_ food: FoodItem) -> Bool {
         store.isInMyFoods(food)
     }
 
     private func saveToMyFoods(_ food: FoodItem) {
         store.saveToMyFoods(food)
+        refreshResults()
     }
 
     /// Закрывает экран после сохранения — одним движением.
@@ -1966,13 +1456,13 @@ struct AddEntryView: View {
     /// ошибочно добавленное не приходится искать в черновике.
     private func toggleQuick(_ food: FoodItem) {
         if let index = draftItems.lastIndex(where: { $0.name == food.name }) {
-            withAnimation(.snappy) { _ = draftItems.remove(at: index) }
+            _ = draftItems.remove(at: index)
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             return
         }
         let item = Self.quickItem(for: food, usualGrams: usualGrams(food))
         logChoice(food.name, source: "food", grams: item.grams)
-        withAnimation(.snappy) { draftItems.append(item) }
+        draftItems.append(item)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
@@ -2034,10 +1524,4 @@ private struct SearchActivityReader: View {
                 withTransaction(transaction) { isActive = newValue }
             }
     }
-}
-
-/// Разобранный запрос последней строки поиска. См. `AddEntryView.parsedQueryCache`.
-private final class ParsedQueryCache {
-    var search = ""
-    var items: [FoodQuery.Item] = []
 }

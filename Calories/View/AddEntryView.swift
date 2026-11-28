@@ -34,18 +34,6 @@ struct AddEntryView: View {
     @State private var searchPresented = false
     /// Курсор в строке поиска: им его и возвращаем, не закрывая сам поиск.
     @FocusState private var searchFieldFocused: Bool
-    /// Открыт выбор даты и времени приёма.
-    @State private var showingWhen = false
-    /// Продукт ушёл в приём пищи — список наверх, а курсор в поиск, если он там был.
-    ///
-    /// Флагом, а не действием на месте: пока экран порции закрывается, фокус
-    /// принадлежит ему, и запрошенный раньше времени курсор просто теряется.
-    /// Поэтому дожидаемся закрытия и делаем всё в `onDismiss`.
-    @State private var resumeSearchAfterAdd = false
-    /// Стоял ли курсор в поиске, когда открыли порцию. Возвращаем его только
-    /// тогда: если продукт выбрали из списка, не трогая поиск, выскочившая
-    /// после добавления клавиатура — чужое решение за человека.
-    @State private var searchWasFocused = false
     /// Счётчик запросов «прокрутить наверх». Прокрутка живёт внутри
     /// `ScrollViewReader`, а решение о ней принимается снаружи — счётчик их
     /// связывает. Именно счётчик, а не флаг: два добавления подряд должны
@@ -69,6 +57,10 @@ struct AddEntryView: View {
     /// как «такого продукта нет», хотя на деле источник недоступен или не настроен.
     @State private var searchFailure: String?
     @State private var serving: ServingTarget?
+    /// Откуда взята каждая позиция приёма: по этому экран веса открывает выбор порции
+    /// для блюда и предлагает забрать продукт из базы в свои. У позиций из подсказок
+    /// и из дополняемой записи источника может не быть — тогда вес правится по ним самим.
+    @State private var draftSources: [UUID: DraftSource] = [:]
     /// Запрошен ли внешний поиск для текущего запроса. Сбрасывается при его смене:
     /// сеть дёргаем только когда о ней попросили, а не на каждую букву.
     @State private var wantsOnlineSearch = false
@@ -80,25 +72,19 @@ struct AddEntryView: View {
     /// Что ели вчера около этого часа — первой строкой листа.
     @State private var yesterdayEntry: FoodEntry?
 
-    /// Что показываем на экране порции.
+    /// Экран веса позиции, уже лежащей в приёме.
     ///
-    /// Порция — деталь этого экрана, а не отдельный лист поверх него. Пока она
-    /// открывалась листом, на сохранении листы уезжали по очереди — сначала
-    /// порция, потом сам экран добавления, — и запись еды выглядела медленной.
-    /// Переходом внутри одного стека закрывать нечего, кроме самого экрана.
-    enum ServingTarget: Identifiable, Hashable {
-        case food(FoodItem, grams: Double?, savable: Bool, quickSave: Bool)
-        case dish(Dish)
-        /// Уже добавленный продукт — поправить вес, если ошиблись.
-        case edit(itemID: UUID)
+    /// Переходом внутри этого стека, а не листом поверх него: на сохранении листы уезжали
+    /// бы по очереди, и запись еды выглядела бы медленной.
+    struct ServingTarget: Identifiable, Hashable {
+        let itemID: UUID
 
-        var id: String {
-            switch self {
-            case .food(let food, _, _, _): return "food-\(food.id.uuidString)"
-            case .dish(let dish):       return "dish-\(dish.id.uuidString)"
-            case .edit(let itemID):     return "edit-\(itemID.uuidString)"
-            }
-        }
+        var id: UUID { itemID }
+    }
+
+    private enum DraftSource {
+        case food(FoodItem, savable: Bool)
+        case dish(Dish)
     }
 
 
@@ -402,6 +388,7 @@ struct AddEntryView: View {
             grams: grams
         )
         draftItems.append(item)
+        draftSources[item.id] = .dish(match.dish)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         scrollToTopTicket += 1
         Task { @MainActor in
@@ -483,13 +470,28 @@ struct AddEntryView: View {
             micros: store.notableMicronutrients(forFoodNamed: add.food.name,
                                                 grams: add.grams),
             offersVitamins: store.foodsOfferedVitamins.contains(add.food.id),
-            traits: add.food.traits
+            traits: add.food.traits,
+            // Приём при поиске лежит под результатами, поэтому добавленное видно
+            // прямо в строке; «−» убирает его обратно.
+            quickAdd: { toggleQuickAdd(add) },
+            isAdded: draftItems.contains { $0.name == add.food.name }
         )
+    }
+
+    private func toggleQuickAdd(_ add: QuickAdd) {
+        guard let index = draftItems.lastIndex(where: { $0.name == add.food.name }) else {
+            quickAdd(add)
+            return
+        }
+        draftItems.remove(at: index)
+        consumedQueryNames.remove(add.queryName)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     /// Тап по быстрой строке. В черновик, а не в дневник: приём ещё собирают,
     /// и сохранение остаётся тем же одним движением, что и раньше.
     private func quickAdd(_ add: QuickAdd) {
+        guard !draftItems.contains(where: { $0.name == add.food.name }) else { return }
         let item = MealItem(
             name: add.food.name,
             calories: Int((Double(add.food.caloriesPer100g) * add.grams / 100).rounded()),
@@ -497,6 +499,7 @@ struct AddEntryView: View {
             grams: add.grams
         )
         draftItems.append(item)
+        draftSources[item.id] = .food(add.food, savable: false)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
         // Логируем выбор для ранкера на признаках.
@@ -552,11 +555,11 @@ struct AddEntryView: View {
                     case .food(let food, let savable):
                         foodRow(food)
                             .contentShape(Rectangle())
-                            .onTapGesture { openServing(.food(food, grams: usualGrams(food), savable: savable, quickSave: true)) }
+                            .onTapGesture { add(food, savable: savable) }
                     case .dish(let dish):
                         dishRow(dish)
                             .contentShape(Rectangle())
-                            .onTapGesture { openServing(.dish(dish)) }
+                            .onTapGesture { add(dish) }
                     }
                 }
             }
@@ -591,7 +594,7 @@ struct AddEntryView: View {
                     // по пустому месту строки пропадает впустую.
                     foodRow(food)
                         .contentShape(Rectangle())
-                        .onTapGesture { openServing(.food(food, grams: usualGrams(food), savable: true, quickSave: false)) }
+                        .onTapGesture { add(food, savable: true) }
                 }
             }
         }
@@ -621,8 +624,17 @@ struct AddEntryView: View {
                 // Набранные продукты всегда сверху — и при пустом поиске, и при
                 // активном. Тогда после «молоко 300» не нужно листать вниз за
                 // следующим продуктом: он остаётся на экране над результатами.
-                draftSection
-                browseSections
+                // Пока в поиске что-то набрано, он главный: результаты первыми, а приём
+                // уезжает под них. Очистили строку (в том числе добавив продукт) —
+                // приём снова наверху.
+                if isSearching {
+                    browseSections
+                    draftSection
+                } else {
+                    impactSection
+                    draftSection
+                    browseSections
+                }
             }
             .onChange(of: scrollToTopTicket) { _, _ in
                 scroll.scrollTo(Self.draftAnchor, anchor: .top)
@@ -673,10 +685,6 @@ struct AddEntryView: View {
             .navigationDestination(item: $serving) { target in
                 servingScreen(target)
             }
-            // Возврат из порции — это и есть момент «ищем следующий продукт».
-            .onChange(of: serving) { old, new in
-                if old != nil, new == nil { resumeSearchIfNeeded() }
-            }
             .sheet(isPresented: $showingScanner) {
                 BarcodeScannerSheet(store: store) { item in
                     draftItems.append(item)
@@ -697,23 +705,6 @@ struct AddEntryView: View {
             }
             } // ScrollViewReader
         }
-    }
-
-    /// После добавления продукта возвращаем экран в то состояние, из которого
-    /// ищут следующий: курсор в строке поиска, список наверху.
-    ///
-    /// Иначе после каждого продукта приходится тянуться к строке пальцем, а
-    /// список остаётся там, где его пролистали, — то есть на чужой категории.
-    private func resumeSearchIfNeeded() {
-        guard resumeSearchAfterAdd else { return }
-        resumeSearchAfterAdd = false
-        if searchWasFocused {
-            // Только курсор. Раньше поиск закрывали и раскрывали заново — клавиатура
-            // уезжала и тут же выезжала обратно на каждом добавленном продукте.
-            searchPresented = true
-            Task { @MainActor in searchFieldFocused = true }
-        }
-        scrollToTopTicket += 1
     }
 
     /// Набранный приём пищи.
@@ -758,44 +749,7 @@ struct AddEntryView: View {
         // сворачивается и стоит капсулой, как и задумано.
         ToolbarItem(placement: .topBarTrailing) {
             HStack(spacing: 14) {
-                Button {
-                    showingWhen = true
-                } label: {
-                    // Не `Label`: в тулбаре система показывает у него одну
-                    // иконку, а время должно читаться словами рядом с часами.
-                    //
-                    // Шрифт приложения, а не системный: в тулбаре текст берёт
-                    // системный кегль и выглядел чужим рядом с остальным
-                    // листом. Время — полужирным пятнадцатым, часы — акцентом
-                    // и чуть мельче: читается число, а не значок.
-                    HStack(spacing: 6) {
-                        Image(systemName: "clock")
-                            .font(.app(size: 15, weight: .semibold))
-                            .foregroundStyle(Color.accentColor)
-                        Text(verbatim: timeLabel)
-                            .font(.app(size: 15, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .monospacedDigit()
-                            // Без этого система ужимала пункт до ширины
-                            // значков, и «8:20» переносилось на две строки.
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("mealTimePicker")
-                .popover(isPresented: $showingWhen) {
-                    DatePicker("Когда", selection: $selectedDate, in: ...Date(),
-                               displayedComponents: [.date, .hourAndMinute])
-                        .datePickerStyle(.graphical)
-                        .labelsHidden()
-                        .frame(width: 320)
-                        .padding(.vertical, 8)
-                        // Поповером, а не листом: лист поверх листа — это второй
-                        // этаж модальности, и выход из него человек ищет заново.
-                        .presentationCompactAdaptation(.popover)
-                }
+                MealTimeButton(date: $selectedDate)
 
                 Button {
                     closeSheet()
@@ -830,14 +784,6 @@ struct AddEntryView: View {
         finish()
     }
 
-    /// «13:20», а для другого дня — с датой: «вчера 13:20» не угадать по
-    /// одним часам.
-    private var timeLabel: String {
-        let time = selectedDate.formatted(date: .omitted, time: .shortened)
-        guard !Calendar.current.isDateInToday(selectedDate) else { return time }
-        return selectedDate.formatted(.dateTime.day().month(.abbreviated)) + " " + time
-    }
-
     /// Отмена и сохранение — полосой над строкой поиска.
     ///
     /// Не пунктами нижнего тулбара: там уже стоит системная строка поиска, и
@@ -851,7 +797,7 @@ struct AddEntryView: View {
     /// опустел; пока он есть, смахивание заблокировано.
     @ViewBuilder
     private var draftBar: some View {
-        if !draftItems.isEmpty {
+        if !draftItems.isEmpty, !isSearching {
             HStack(spacing: 12) {
                 Button("Отмена") {
                     draftItems.removeAll()
@@ -933,6 +879,28 @@ struct AddEntryView: View {
         store.recipeHint(for: draftItems.map(\.name))
     }
 
+    /// Что приём сделает с днём — над составом. Только для записи за сегодня: норма и
+    /// остаток известны на сегодня.
+    private var mealImpact: MealImpact? {
+        guard !draftItems.isEmpty, let base = impactBase() else { return nil }
+        return MealImpact(day: base.day, thisCalories: draftTotalCalories, thisMacros: draftTotalMacros)
+    }
+
+    @ViewBuilder
+    private var impactSection: some View {
+        if let mealImpact {
+            Section {
+                MealImpactCard(impact: mealImpact)
+                    // Здесь без движения, как и весь этот экран: карточка меняется
+                    // вместе с составом.
+                    .transaction { $0.animation = nil }
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .id(Self.draftAnchor)
+        }
+    }
+
     @ViewBuilder
     private var draftSection: some View {
         if !draftItems.isEmpty {
@@ -969,7 +937,7 @@ struct AddEntryView: View {
                     .contentShape(Rectangle())
                     .onTapGesture {
                         guard item.grams != nil || item.pieces != nil else { return }
-                        openServing(.edit(itemID: item.id))
+                        serving = ServingTarget(itemID: item.id)
                     }
                     .swipeActions(edge: .trailing) {
                         Button(role: .destructive) {
@@ -1003,7 +971,8 @@ struct AddEntryView: View {
                         .foregroundStyle(.primary)
                 }
             }
-            .id(Self.draftAnchor)
+            // Наверх прокручивают к карточке дня, а когда её нет — к самому приёму.
+            .id(mealImpact == nil || isSearching ? Self.draftAnchor : "draftItems")
         }
     }
 
@@ -1049,12 +1018,8 @@ struct AddEntryView: View {
                                     draftItems.append(contentsOf: items)
                                     scrollToTopTicket += 1
                                 },
-                                onOpenPair: { pair in
-                                    let grams = pair.grams ?? 100
-                                    let food = store.foodNamed(pair.name)
-                                        ?? per100g(MealItem(name: pair.name, calories: pair.calories,
-                                                            macros: pair.macros, grams: grams), grams: grams)
-                                    openServing(.food(food, grams: grams, savable: false, quickSave: true))
+                                onAddPair: { pair in
+                                    add(pair)
                                 },
                                 onScrollToTop: {
                                     scrollToTopTicket += 1
@@ -1066,12 +1031,12 @@ struct AddEntryView: View {
                 ForEach(shownRecentFoods) { food in
                     foodRow(food)
                         .contentShape(Rectangle())
-                        .onTapGesture { openServing(.food(food, grams: usualGrams(food), savable: false, quickSave: true)) }
+                        .onTapGesture { add(food, savable: false) }
                 }
                 ForEach(shownRecentDishes) { dish in
                     dishRow(dish)
                         .contentShape(Rectangle())
-                        .onTapGesture { openServing(.dish(dish)) }
+                        .onTapGesture { add(dish) }
                 }
             } header: {
                 Text("Недавнее").listSectionTitle()
@@ -1083,7 +1048,7 @@ struct AddEntryView: View {
                 ForEach(results.dishes) { dish in
                     dishRow(dish)
                         .contentShape(Rectangle())
-                        .onTapGesture { openServing(.dish(dish)) }
+                        .onTapGesture { add(dish) }
                         // Как у своих продуктов. Отдельной вкладки «Еда», где
                         // блюда правили и удаляли, больше нет — всё здесь.
                         .swipeActions(edge: .trailing) {
@@ -1120,7 +1085,7 @@ struct AddEntryView: View {
                     ForEach(group.foods) { food in
                         foodRow(food)
                             .contentShape(Rectangle())
-                            .onTapGesture { openServing(.food(food, grams: usualGrams(food), savable: false, quickSave: true)) }
+                            .onTapGesture { add(food, savable: false) }
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) {
                                 store.deleteCustomFood(food)
@@ -1169,7 +1134,7 @@ struct AddEntryView: View {
                         ForEach(group.foods) { food in
                             foodRow(food)
                                 .contentShape(Rectangle())
-                                .onTapGesture { openServing(.food(food, grams: usualGrams(food), savable: true, quickSave: true)) }
+                                .onTapGesture { add(food, savable: true) }
                         }
                     } header: {
                         Label(group.category.title, systemImage: group.category.icon)
@@ -1186,50 +1151,51 @@ struct AddEntryView: View {
     /// не укладывается в разумное время на проверке типов.
     @ViewBuilder
     private func servingScreen(_ target: ServingTarget) -> some View {
-        switch target {
-        case .food(let food, let grams, let savable, let quickSave):
-            FoodQuantityView(
-                food: food,
-                grams: grams,
-                onSave: saveAction(for: food, enabled: savable),
-                onAddAndSave: quickAction(enabled: quickSave),
-                impactBase: impactBase(),
-                isPushed: true,
-            ) { item in
-                addToDraft(item)
-            }
-        case .dish(let dish):
-            DishQuantityView(dish: dish, onAddAndSave: addAndSave,
-                             remainingGrams: store.batchState(of: dish)?.remainingGrams,
-                             impactBase: impactBase(),
-                             isPushed: true) { item in
-                addToDraft(item)
-            }
-        case .edit(let itemID):
-            if let item = draftItems.first(where: { $0.id == itemID }),
-               let amount = item.pieces.map({ $0 * 100 }) ?? item.grams, amount > 0 {
+        let itemID = target.itemID
+        if let item = draftItems.first(where: { $0.id == itemID }) {
+            if case .dish(let dish) = draftSources[itemID], let grams = item.grams {
+                DishQuantityView(dish: dish, grams: grams, addTitle: "Готово",
+                                 onAddAndSave: { edited in
+                                     apply(edited, to: itemID)
+                                     saveDraft()
+                                 },
+                                 remainingGrams: store.batchState(of: dish)?.remainingGrams,
+                                 impactBase: impactBase(excluding: itemID),
+                                 isPushed: true, mealTime: $selectedDate) { edited in
+                    apply(edited, to: itemID)
+                    serving = nil
+                }
+            } else if let amount = item.pieces.map({ $0 * 100 }) ?? item.grams, amount > 0 {
                 FoodQuantityView(food: per100g(item, grams: amount, perUnit: item.pieces != nil), grams: amount,
                                  addTitle: "Готово",
+                                 onSave: saveAction(for: itemID),
+                                 onAddAndSave: { edited in
+                                     apply(edited, to: itemID)
+                                     saveDraft()
+                                 },
                                  impactBase: impactBase(excluding: itemID),
-                                 isPushed: true) { edited in
-                    // Правим поля на месте, а не подменяем элемент целиком: у
-                    // нового `MealItem` новый идентификатор, экран порции
-                    // открыт по старому — и после «Готово» он оставался
-                    // показанным, но уже ничего не находил. Получался чёрный
-                    // экран с одной стрелкой назад.
-                    if let index = draftItems.firstIndex(where: { $0.id == itemID }) {
-                        draftItems[index].name = edited.name
-                        draftItems[index].calories = edited.calories
-                        draftItems[index].macros = edited.macros
-                        draftItems[index].grams = edited.grams
-                        draftItems[index].pieces = edited.pieces
-                    }
-                    // И закрываем сами: экран показан из этого состояния,
-                    // убрать его надо тем же, чем открыли.
+                                 isPushed: true, mealTime: $selectedDate) { edited in
+                    apply(edited, to: itemID)
+                    // Закрываем сами: экран показан из этого состояния, убрать его надо
+                    // тем же, чем открыли.
                     serving = nil
                 }
             }
         }
+    }
+
+    /// Новый вес — в ту же позицию.
+    ///
+    /// Правим поля на месте, а не подменяем элемент целиком: у нового `MealItem` новый
+    /// идентификатор, экран веса открыт по старому — и после «Готово» он оставался
+    /// показанным, но уже ничего не находил: чёрный экран с одной стрелкой назад.
+    private func apply(_ edited: MealItem, to itemID: UUID) {
+        guard let index = draftItems.firstIndex(where: { $0.id == itemID }) else { return }
+        draftItems[index].name = edited.name
+        draftItems[index].calories = edited.calories
+        draftItems[index].macros = edited.macros
+        draftItems[index].grams = edited.grams
+        draftItems[index].pieces = edited.pieces
     }
 
 
@@ -1281,26 +1247,68 @@ struct AddEntryView: View {
         return food
     }
 
-    /// Типы у опциональных замыканий выписаны явно: в тернарнике прямо в списке
-    /// аргументов компилятор на них захлёбывается.
-    private func saveAction(for food: FoodItem, enabled: Bool) -> (() -> Void)? {
-        guard enabled, !isSaved(food) else { return nil }
+    /// «В мои продукты» на экране веса — для продукта из базы, которого там ещё нет.
+    /// Сохраняется сам продукт, а не пересчитанная позиция: у него витамины и порция.
+    private func saveAction(for itemID: UUID) -> (() -> Void)? {
+        guard case .food(let food, savable: true) = draftSources[itemID], !isSaved(food) else { return nil }
         return { saveToMyFoods(food) }
     }
 
-    private func quickAction(enabled: Bool) -> ((MealItem) -> Void)? {
-        guard enabled else { return nil }
-        return { item in addAndSave(item) }
+    // MARK: - Добавить в приём одним касанием
+
+    /// Тап по строке кладёт её в приём с той порцией, что в строке. Вес правят потом,
+    /// нажав на позицию уже в приёме.
+    ///
+    /// Уже лежащее второй раз не добавляется: две порции — это вес позиции, а не две
+    /// одинаковые строки.
+    private func add(_ item: MealItem, source: DraftSource?) {
+        if !draftItems.contains(where: { $0.name == item.name }) {
+            draftItems.append(item)
+            draftSources[item.id] = source
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        guard isSearching else { return }
+        // Найденное добавлено — следующий продукт ищут с чистого листа, и приём
+        // возвращается наверх. Со следующего тика: сброс строки в момент нажатия
+        // пересобирал бы список под пальцем.
+        Task { @MainActor in
+            setQuery("")
+            scrollToTopTicket += 1
+        }
     }
 
-    private func openServing(_ target: ServingTarget) {
-        searchWasFocused = searchFocused
-        switch target {
-        case .food(let food, _, _, _): logChoice(food.name, source: "food")
-        case .dish(let dish):          logChoice(dish.name, source: "dish")
-        case .edit:                    break
+    private func add(_ food: FoodItem, savable: Bool) {
+        let item = Self.quickItem(for: food, usualGrams: usualGrams(food))
+        logChoice(food.name, source: "food", grams: item.grams)
+        add(item, source: .food(food, savable: savable))
+    }
+
+    private func add(_ dish: Dish) {
+        let item = Self.quickItem(for: dish, remainingGrams: store.batchState(of: dish)?.remainingGrams)
+        logChoice(dish.name, source: "dish", grams: item.grams)
+        add(item, source: .dish(dish))
+    }
+
+    /// «Обычно вместе»: с тем весом, с которым это обычно кладут.
+    private func add(_ pair: MealPairs.Suggestion) {
+        let item = MealItem(name: pair.name, calories: pair.calories, macros: pair.macros,
+                            grams: pair.grams ?? 100)
+        logChoice(pair.name, source: "pair", grams: item.grams)
+        add(item, source: store.foodNamed(pair.name).map { .food($0, savable: false) })
+    }
+
+    /// «+» и «−» у строки блюда — тот же выключатель, что у продукта.
+    private func toggleQuick(_ dish: Dish) {
+        if let index = draftItems.lastIndex(where: { $0.name == dish.name }) {
+            draftItems.remove(at: index)
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            return
         }
-        serving = target
+        let item = Self.quickItem(for: dish, remainingGrams: store.batchState(of: dish)?.remainingGrams)
+        logChoice(dish.name, source: "dish", grams: item.grams)
+        draftItems.append(item)
+        draftSources[item.id] = .dish(dish)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     /// Записать в журнал поиска, что выбрали.
@@ -1321,31 +1329,6 @@ struct AddEntryView: View {
             timestamp: Date(),
             session: searchSession
         ))
-    }
-
-    /// Запрос живёт ровно до попадания продукта в приём пищи: найденное уже
-    /// добавлено, и следующий продукт ищут с чистого листа, а не стирают чужие
-    /// буквы. Сбрасываем и debounced-копию, чтобы список вернулся сразу.
-    private func addToDraft(_ item: MealItem) {
-        // Сначала закрываем экран порции: он показан из этого же состояния,
-        // и убрать его надо тем же, чем открыли.
-        serving = nil
-        draftItems.append(item)
-        // Очистку запроса откладываем на следующий тик. Со строкой поиска,
-        // живущей в нижнем тулбаре, сброс текста прямо в момент закрытия
-        // экрана порции схлопывал весь лист приёма: SwiftUI пересобирал
-        // иерархию поиска под уезжающим экраном.
-        Task { @MainActor in
-            setQuery("")
-        }
-        resumeSearchAfterAdd = true
-    }
-
-    /// Экран порции закрываем первым: иначе лист уезжает из-под открытого поверх
-    /// него экрана, и анимация схлопывается в рывок.
-    private func addAndSave(_ item: MealItem) {
-        draftItems.append(item)
-        saveDraft()
     }
 
     /// Кладём черновик в дневник: новой записью или поверх дополняемой.
@@ -1463,6 +1446,7 @@ struct AddEntryView: View {
         let item = Self.quickItem(for: food, usualGrams: usualGrams(food))
         logChoice(food.name, source: "food", grams: item.grams)
         draftItems.append(item)
+        draftSources[item.id] = .food(food, savable: !isSaved(food))
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
@@ -1480,6 +1464,21 @@ struct AddEntryView: View {
                         grams: grams, pieces: nil)
     }
 
+    /// Блюдо в приём одним касанием: порция по умолчанию, а если в кастрюле осталось
+    /// меньше — остаток. То же число, что предложил бы экран порции.
+    static func quickItem(for dish: Dish, remainingGrams: Double?) -> MealItem {
+        let grams: Double
+        if let remainingGrams, remainingGrams > 0, remainingGrams < dish.servingGrams {
+            grams = remainingGrams
+        } else {
+            grams = dish.servingGrams
+        }
+        return MealItem(name: dish.name,
+                        calories: Int((Double(dish.caloriesPer100g) * grams / 100).rounded()),
+                        macros: dish.macrosPer100g.portion(grams: grams),
+                        grams: grams)
+    }
+
     private func dishRow(_ dish: Dish) -> some View {
         FoodRow(
             name: dish.name,
@@ -1488,7 +1487,9 @@ struct AddEntryView: View {
             portion: String(format: "%.0f \(String(localized: "г"))", dish.servingGrams),
             macros: dish.servingMacros,
             micros: store.notableMicronutrients(forFoodNamed: dish.name, grams: dish.servingGrams),
-            traits: dish.traits
+            traits: dish.traits,
+            quickAdd: { toggleQuick(dish) },
+            isAdded: draftItems.contains { $0.name == dish.name }
         )
     }
 }

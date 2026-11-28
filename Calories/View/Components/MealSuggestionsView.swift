@@ -10,8 +10,8 @@ struct MealSuggestionsView: View {
     @Binding var draftItems: [MealItem]
     /// Кладёт продукты в черновик — для «как обычно» и подбора к остатку.
     var onAdd: ([MealItem]) -> Void
-    /// Открывает экран порции для пары «обычно вместе».
-    var onOpenPair: (MealPairs.Suggestion) -> Void
+    /// Кладёт в приём пару «обычно вместе».
+    var onAddPair: (MealPairs.Suggestion) -> Void
     /// Прокрутить список наверх после добавления.
     var onScrollToTop: () -> Void
 
@@ -104,7 +104,7 @@ struct MealSuggestionsView: View {
                 ForEach(pairs) { item in
                     pairRow(item)
                         .contentShape(Rectangle())
-                        .onTapGesture { openPair(item) }
+                        .onTapGesture { onAddPair(item) }
                 }
             } header: {
                 Text("Обычно вместе").listSectionTitle()
@@ -147,12 +147,6 @@ struct MealSuggestionsView: View {
                           grams: $0.grams,
                           traits: store.foodNamed($0.name)?.traits ?? [])
                 })
-    }
-
-    /// Открывает подсказку экраном порции — тем же, каким открывается любой
-    /// продукт.
-    private func openPair(_ item: MealPairs.Suggestion) {
-        onOpenPair(item)
     }
 
     /// Строка «обычно вместе» — та же FoodRow, что и везде.

@@ -35,10 +35,14 @@ struct FoodQuantityView: View {
     /// С чего начинали: обычная порция, она же первая из быстрых.
     private let startGrams: Double
 
+    /// Время приёма — когда экран открыт из приёма пищи и записать его можно отсюда.
+    private let mealTime: Binding<Date>?
+
     init(food: FoodItem, grams initialGrams: Double? = nil, addTitle: LocalizedStringKey = "В приём пищи",
          onSave: (() -> Void)? = nil, onAddAndSave: ((MealItem) -> Void)? = nil,
          impactBase: MealImpact.Base? = nil,
-         isPushed: Bool = false, onAdd: @escaping (MealItem) -> Void) {
+         isPushed: Bool = false, mealTime: Binding<Date>? = nil, onAdd: @escaping (MealItem) -> Void) {
+        self.mealTime = mealTime
         self.isPushed = isPushed
         self.impactBase = impactBase
         self.food = food
@@ -228,6 +232,9 @@ struct FoodQuantityView: View {
             // Пополнение справочника не должно закрывать экран: порцию ещё
             // не выбрали, а ради неё сюда и зашли. Кнопка просто исчезает —
             // сохранять второй раз нечего, и это же служит подтверждением.
+            if let mealTime {
+                ToolbarItem(placement: .topBarTrailing) { MealTimeButton(date: mealTime) }
+            }
             if let onSave, !savedToMyFoods {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -440,11 +447,15 @@ struct DishQuantityView: View {
     /// День и набранный приём — как у продукта.
     private let impactBase: MealImpact.Base?
 
-    init(dish: Dish, addTitle: LocalizedStringKey = "В приём пищи",
+    private let mealTime: Binding<Date>?
+
+    /// - Parameter grams: вес, с которым открыть, — у позиции, уже лежащей в приёме.
+    init(dish: Dish, grams initialGrams: Double? = nil, addTitle: LocalizedStringKey = "В приём пищи",
          onAddAndSave: ((MealItem) -> Void)? = nil,
          remainingGrams: Double? = nil,
          impactBase: MealImpact.Base? = nil,
-         isPushed: Bool = false, onAdd: @escaping (MealItem) -> Void) {
+         isPushed: Bool = false, mealTime: Binding<Date>? = nil, onAdd: @escaping (MealItem) -> Void) {
+        self.mealTime = mealTime
         self.isPushed = isPushed
         self.impactBase = impactBase
         self.dish = dish
@@ -464,8 +475,9 @@ struct DishQuantityView: View {
         } else {
             defaultGrams = dish.servingGrams
         }
-        _grams = State(initialValue: defaultGrams)
-        _gramsText = State(initialValue: "\(Int(defaultGrams))")
+        let start = initialGrams ?? defaultGrams
+        _grams = State(initialValue: start)
+        _gramsText = State(initialValue: "\(Int(start))")
     }
 
     /// Сколько этого блюда ещё осталось в партии. nil — партии нет.
@@ -570,6 +582,9 @@ struct DishQuantityView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Отмена") { dismiss() }
                 }
+            }
+            if let mealTime {
+                ToolbarItem(placement: .topBarTrailing) { MealTimeButton(date: mealTime) }
             }
         }
         .safeAreaInset(edge: .bottom) {

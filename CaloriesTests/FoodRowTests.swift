@@ -139,3 +139,34 @@ struct AmountTextTests {
         #expect(AmountText.clean("") == "")
     }
 }
+
+/// Блюдо в приём первым касанием: та же порция, что предложил бы экран порции.
+@MainActor
+struct QuickDishItemTests {
+    private func dish(serving: Double = 300) -> Dish {
+        let dish = Dish(name: "Борщ", ingredients: [
+            DishIngredient(foodName: "Картофель", caloriesPer100g: 80,
+                           macrosPer100g: Macros(protein: 2, fat: 0, carbs: 18), grams: 600),
+        ])
+        dish.defaultServingGrams = serving
+        return dish
+    }
+
+    @Test func theUsualServingIsAdded() {
+        let item = AddEntryView.quickItem(for: dish(), remainingGrams: nil)
+        #expect(item.grams == 300)
+        #expect(item.calories == 240)
+        #expect(abs(item.macros.carbs - 54) < 1e-9)
+    }
+
+    /// В кастрюле меньше порции — кладётся остаток, а не то, чего нет.
+    @Test func aSmallerRemainderIsAddedWhole() {
+        let item = AddEntryView.quickItem(for: dish(), remainingGrams: 150)
+        #expect(item.grams == 150)
+        #expect(item.calories == 120)
+    }
+
+    @Test func aLargerRemainderStillGivesOneServing() {
+        #expect(AddEntryView.quickItem(for: dish(), remainingGrams: 900).grams == 300)
+    }
+}

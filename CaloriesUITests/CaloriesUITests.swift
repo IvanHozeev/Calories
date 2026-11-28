@@ -95,26 +95,6 @@ final class CaloriesUITests: XCTestCase {
         gear.tap()
     }
 
-    /// Нажимает «В приём пищи» на экране порции.
-    ///
-    /// Не сразу: на этом экране курсор сам встаёт в поле веса, и поднявшаяся
-    /// клавиатура двигает панель кнопок вверх. Тап по координатам, снятым до
-    /// этого, уходит мимо — тест жмёт не ту кнопку и оказывается на «Сегодня».
-    private func addToMeal(in app: XCUIApplication) {
-        let button = app.buttons["addToMeal"]
-        XCTAssertTrue(button.waitForExistence(timeout: 5), "Экран порции не открылся")
-        // Курсор на этом экране встаёт в поле веса сам. На устройстве панель
-        // кнопок поднимается над клавиатурой, но в симуляторе с подключённой
-        // клавиатурой Mac вместо неё снизу висит узкая полоса подсказок — она
-        // кнопки и накрывает, и тап уходит в неё. Убираем её тем же жестом,
-        // что и человек: протянуть список вниз.
-        if app.keyboards.firstMatch.waitForExistence(timeout: 3) {
-            app.swipeDown()
-            Thread.sleep(forTimeInterval: 0.4)
-        }
-        button.tap()
-    }
-
     /// Выбирает пункт в меню-фильтре тулбара.
     ///
     /// Источник и раздел больше не полоса сегментов: она занимала строку
@@ -783,8 +763,6 @@ final class CaloriesUITests: XCTestCase {
         XCTAssertTrue(food.waitForExistence(timeout: 5), "Шпината нет во встроенной базе")
         food.tap()
 
-        addToMeal(in: app)
-
         // Именно проверка, а не «если появилась»: без сохранения записи в дневнике
         // не будет, и падать тест станет на значке — там, где причину уже не видно.
         // Нижний бар перестраивается вместе со свёрнутой строкой поиска, и на
@@ -831,7 +809,6 @@ final class CaloriesUITests: XCTestCase {
             return
         }
         food.tap()
-        addToMeal(in: app)
 
         let save = app.buttons["saveMeal"]
         XCTAssertTrue(save.waitForExistence(timeout: 10), "Продукт не попал в черновик")
@@ -1004,10 +981,17 @@ final class CaloriesUITests: XCTestCase {
 
         let food = foodRow("Almonds", in: app)
         XCTAssertTrue(food.waitForExistence(timeout: 5), "Не открылся лист добавления еды")
+        // Первый тап кладёт продукт в приём, экран веса — тап по нему уже там.
         food.tap()
+        XCTAssertTrue(app.buttons["saveMeal"].waitForExistence(timeout: 5), "Продукт не попал в приём")
+        let draftRow = foodRow("Almonds", in: app)
+        XCTAssertTrue(draftRow.waitForExistence(timeout: 5))
+        draftRow.tap()
 
         let addToMeal = app.buttons["addToMeal"]
         XCTAssertTrue(addToMeal.waitForExistence(timeout: 5), "Не открылся экран порции")
+        XCTAssertTrue(app.buttons["addAndSave"].exists, "Приём должно быть можно сохранить прямо отсюда")
+        XCTAssertTrue(app.buttons["mealTimePicker"].exists, "Нет выбора времени на экране веса")
 
         let saveToMyFoods = app.buttons["saveToMyFoods"]
         XCTAssertTrue(saveToMyFoods.exists, "Сохранение в мои продукты должно быть в навбаре")
@@ -1056,9 +1040,7 @@ final class CaloriesUITests: XCTestCase {
         let row = foodRow("Beef", in: app)
         XCTAssertTrue(row.waitForExistence(timeout: 5), "Поиск не нашёл продукт")
         row.tap()
-        let add = app.buttons["addToMeal"]
-        XCTAssertTrue(add.waitForExistence(timeout: 5))
-        add.tap()
+        XCTAssertTrue(app.buttons["saveMeal"].waitForExistence(timeout: 5), "Тап не добавил в приём")
 
         // Строка приёма пищи открывает правку по обычному нажатию.
         let draftRow = foodRow("Beef", in: app)
@@ -1283,8 +1265,8 @@ final class CaloriesUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5), "Поиск не нашёл продукт")
         row.tap()   // ровно один тап
 
-        XCTAssertTrue(app.buttons["addToMeal"].waitForExistence(timeout: 3),
-                      "Строка должна открываться с первого тапа, даже когда открыта клавиатура")
+        XCTAssertTrue(app.buttons["saveMeal"].waitForExistence(timeout: 3),
+                      "Строка должна добавляться с первого тапа, даже когда открыта клавиатура")
     }
 
     /// После добавления продукта экран должен остаться готовым к следующему:
@@ -1318,11 +1300,11 @@ final class CaloriesUITests: XCTestCase {
         }
 
         row.tap()
-        addToMeal(in: app)
 
-        // Курсор вернулся в поиск сам: клавиатура поднята, к строке не тянулись.
+        XCTAssertTrue(app.buttons["saveMeal"].waitForExistence(timeout: 5), "Тап не добавил в приём")
+        // Клавиатура осталась поднята: за следующим продуктом к строке не тянутся.
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5),
-                      "После добавления курсор не вернулся в строку поиска")
+                      "После добавления курсор ушёл из строки поиска")
     }
 
     // MARK: - Запись еды

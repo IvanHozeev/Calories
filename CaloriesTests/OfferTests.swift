@@ -70,6 +70,22 @@ struct OfferTests {
         #expect(kinds(hold).first == .steadyWeight)
     }
 
+    /// «Финиш с датой» обещает темп. На наборе это темп роста, а не ухода
+    /// жира: одна и та же строка не может говорить одно на обеих целях.
+    @Test func theFinishLineSpeaksOfTheRightDirection() {
+        let bulk = Offer.make(intent: .bulk,
+                              answers: OfferAnswers(training: .regular, obstacle: nil),
+                              observesTradition: false)
+        let cut = Offer.make(intent: .cut,
+                             answers: OfferAnswers(training: .none, obstacle: .firstTime),
+                             observesTradition: false)
+        let bulkFinish = bulk.benefits.first { $0.kind == .finish }?.detail
+        let cutFinish = cut.benefits.first { $0.kind == .finish }?.detail
+        #expect(bulkFinish != nil)
+        #expect(cutFinish != nil)
+        #expect(bulkFinish != cutFinish)
+    }
+
     // MARK: - Что ответы делают с планом
 
     @Test func gymAndLostStrengthMeanMoreProteinAndAGentlerPace() {

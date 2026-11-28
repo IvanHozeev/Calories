@@ -65640,6 +65640,52 @@
         }
       }
     },
+    "Темп, при котором растут мышцы, а не жир, и день, к которому ты придёшь к цели." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وتيرة تبني العضلات لا الدهون، واليوم الذي ستصل فيه إلى هدفك."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Tempo, bei dem Muskeln wachsen und nicht Fett, und der Tag, an dem du dein Ziel erreichst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pace that builds muscle, not fat, and the day you'll reach your goal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un ritmo que gana músculo y no grasa, y el día en que llegarás a tu meta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un rythme qui fait du muscle, pas de la graisse, et le jour où tu atteindras ton objectif."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קצב שבונה שריר ולא שומן, והיום שבו תגיע ליעד."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um ritmo que constrói músculo, não gordura, e o dia em que você chega à meta."
+          }
+        }
+      }
+    },
     "Темп, при котором уходит жир, а не мышцы, и день, к которому ты придёшь к цели." : {
       "localizations" : {
         "ar" : {

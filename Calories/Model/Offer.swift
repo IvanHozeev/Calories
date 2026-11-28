@@ -118,6 +118,9 @@ struct OfferAnswers: Codable, Equatable {
 struct OfferBenefit: Equatable {
     enum Kind: CaseIterable { case finish, keep, works, expenditure, noBinges, muscle, kosher, leanBulk, steadyWeight }
     let kind: Kind
+    /// Цель плана: одна и та же строка на сушке и на наборе значит разное.
+    /// «Финиш с датой» на наборе не может обещать, что уходит жир.
+    var intent: PlanIntent? = nil
 
     var icon: String {
         switch kind {
@@ -149,7 +152,11 @@ struct OfferBenefit: Equatable {
 
     var detail: String {
         switch kind {
-        case .finish: return String(localized: "Темп, при котором уходит жир, а не мышцы, и день, к которому ты придёшь к цели.")
+        case .finish:
+            if intent == .bulk {
+                return String(localized: "Темп, при котором растут мышцы, а не жир, и день, к которому ты придёшь к цели.")
+            }
+            return String(localized: "Темп, при котором уходит жир, а не мышцы, и день, к которому ты придёшь к цели.")
         case .keep: return String(localized: "После сушки план сам ставит удержание нужной длины и плавно выводит из дефицита. Большинство диет кончается откатом именно здесь.")
         case .works: return String(localized: "Раз в неделю — вердикт по тренду, а не по утренним весам. По трём дням вес не судят, и приложение так и скажет.")
         case .expenditure: return String(localized: "Расход измеряется по дневнику и весам, а не по формуле. Тело привыкает к дефициту — норма это учитывает, но меняется только с твоего согласия.")
@@ -231,7 +238,7 @@ struct Offer: Equatable {
         }
 
         return Offer(headline: headline, subtitle: subtitle,
-                     benefits: kinds.map(OfferBenefit.init(kind:)))
+                     benefits: kinds.map { OfferBenefit(kind: $0, intent: intent) })
     }
 }
 

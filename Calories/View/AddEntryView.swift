@@ -640,6 +640,9 @@ struct AddEntryView: View {
                 scroll.scrollTo(Self.draftAnchor, anchor: .top)
             }
             .glassRow()
+            // Первый блок сразу под шапкой: системный отступ над списком оставлял
+            // пустую полосу в палец высотой.
+            .contentMargins(.top, 8, for: .scrollContent)
             // Своя подложка вместо системной: при раскрытии строки поиска система
             // подкладывает под список контейнер результатов со своим фоном, и он
             // на светлой теме просвечивает белым сквозь матовые строки.
@@ -897,6 +900,9 @@ struct AddEntryView: View {
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
+            // Карточка дня и состав — одно целое: обычный отступ секций разносил
+            // их на пол-ладони.
+            .listSectionSpacing(8)
             .id(Self.draftAnchor)
         }
     }

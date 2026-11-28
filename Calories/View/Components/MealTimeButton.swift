@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Когда ел — часами и временем в тулбаре; по нажатию календарь с временем.
+/// Когда ел — значком часов в тулбаре; по нажатию календарь с временем.
 ///
 /// Один на экран приёма пищи и на экран веса позиции: записать приём можно с обоих, и
 /// время поправить нужно там же, а не возвращаясь назад.
@@ -12,29 +12,18 @@ struct MealTimeButton: View {
         Button {
             isPicking = true
         } label: {
-            // Не `Label`: в тулбаре система показывает у него одну
-            // иконку, а время должно читаться словами рядом с часами.
-            //
-            // Шрифт приложения, а не системный: в тулбаре текст берёт
-            // системный кегль и выглядел чужим рядом с остальным
-            // листом. Время — полужирным пятнадцатым, часы — акцентом
-            // и чуть мельче: читается число, а не значок.
-            HStack(spacing: 6) {
-                Image(systemName: "clock")
-                    .font(.app(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                Text(verbatim: Self.label(for: date))
-                    .font(.app(size: 15, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .monospacedDigit()
-                    // Без этого система ужимала пункт до ширины
-                    // значков, и «8:20» переносилось на две строки.
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            .accessibilityElement(children: .combine)
+            // Только часы, без времени: так решил владелец. Само время читает
+            // диктор и показывает календарь по нажатию. Другой день — оранжевым:
+            // без этого приём молча уехал бы в чужой день.
+            Image(systemName: "clock")
+                .font(.app(size: 17, weight: .semibold))
+                .foregroundStyle(Calendar.current.isDateInToday(date) ? Color.accentColor : Color.orange)
+                .frame(minWidth: 28, minHeight: 28)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text("Когда"))
+        .accessibilityValue(Text(verbatim: Self.label(for: date)))
         .accessibilityIdentifier("mealTimePicker")
         .popover(isPresented: $isPicking) {
             DatePicker("Когда", selection: $date, in: ...Date(),

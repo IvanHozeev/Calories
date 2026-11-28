@@ -27,7 +27,7 @@ extension PlanStatus {
         case .onTrack: return Palette.good
         case .ahead: return Palette.tint
         case .gainingFast: return Palette.over
-        case .behind: return Palette.warn
+        case .behind: return Palette.over
         }
     }
 }

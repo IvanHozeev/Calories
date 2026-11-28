@@ -63,7 +63,7 @@ enum FoodTrait: String, CaseIterable, Identifiable {
         switch self {
         case .almostNoCalories, .eatALot: return Palette.good
         case .highThermicEffect:          return .orange
-        case .easyToOvereat:              return Palette.warn
+        case .easyToOvereat:              return Palette.over
         }
     }
 

@@ -360,6 +360,26 @@ struct PlanAdherence {
         return actualWeightToday - expectedWeightToday
     }
 
+    /// Подпись к отклонению от плана.
+    ///
+    /// «Впереди» и «позади» — не про знак разницы, а про направление фазы: на
+    /// наборе вес ниже прогноза значит отставание, а не опережение. На
+    /// поддержании вперёд не уходит никто — там вес просто ниже или выше.
+    func deviationCaption(_ deviationKg: Double) -> String {
+        let off = abs(deviationKg)
+        guard off >= 0.05 else { return String(localized: "ровно по плану") }
+        let value = String(format: "%.1f", off)
+        if direction == 0 {
+            return String(format: deviationKg < 0
+                          ? String(localized: "на %@ кг ниже плана")
+                          : String(localized: "на %@ кг выше плана"), value)
+        }
+        let ahead = deviationKg * direction > 0
+        return String(format: ahead
+                      ? String(localized: "на %@ кг впереди плана")
+                      : String(localized: "на %@ кг позади плана"), value)
+    }
+
     /// Говорит ли темп то же, что и положение.
     ///
     /// Вердикт «опережаешь» считается по весу: тренд ниже ожидаемого. Прогноз

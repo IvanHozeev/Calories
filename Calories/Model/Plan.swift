@@ -292,15 +292,19 @@ struct Plan: Codable, Equatable {
     /// их дни уже зафиксированы снапшотами целей.
     var refeedMove: RefeedMove?
 
-    /// Идущая неделя плана, считая с первой. Упирается в длительность: после
-    /// финиша номер расти не должен, иначе «неделя 14 из 12».
-    var currentWeek: Int {
-        let days = Calendar.current.dateComponents([.day], from: startDate, to: Date()).day ?? 0
-        return min(max(days / 7 + 1, 1), durationWeeks)
+    /// Неделя внутри фазы, что идёт на дату.
+    ///
+    /// Один счётчик на два экрана: «Сегодня» показывала неделю всего плана, а
+    /// карточка плана — неделю фазы, и об одном и том же дне они говорили
+    /// разное. Фаза короче плана, и её неделя — то, что человек проживает
+    /// сейчас: на третьей неделе набора «неделя 1 из 6» честнее, чем
+    /// «неделя 9 из 20».
+    func weekInPhase(on date: Date) -> (week: Int, total: Int)? {
+        guard let index = phaseIndex(on: date) else { return nil }
+        let phase = timeline[index]
+        let days = Calendar.current.dateComponents([.day], from: startDate(ofPhaseAt: index), to: date).day ?? 0
+        return (min(max(days / 7 + 1, 1), phase.durationWeeks), phase.durationWeeks)
     }
-
-    /// Сколько полных недель осталось после идущей.
-    var weeksRemaining: Int { max(durationWeeks - currentWeek, 0) }
 
     init(startDate: Date, startWeightKg: Double, phases: [PlanPhase],
          cyclingEnabled: Bool = false, weekendStyle: WeekendStyle = .satSun) {

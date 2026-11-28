@@ -1008,8 +1008,8 @@ private extension ContentView {
         let plan = store.isPremium && store.planOutcome == nil ? store.plan : nil
         let title = plan?.currentPhase?.title ?? String(localized: "Вес")
         let phase = plan?.currentPhase
-        let week = plan.map {
-            String(format: String(localized: "неделя %d из %d"), $0.currentWeek, $0.durationWeeks)
+        let week = plan.flatMap { $0.weekInPhase(on: now) }.map {
+            String(format: String(localized: "неделя %d из %d"), $0.week, $0.total)
         }
         return WeightTile(title: title,
                           symbol: phase.map { PhaseLook.symbol($0) },

@@ -583,17 +583,7 @@ struct PlanView: View {
             if let actual = adherence.actualWeightToday {
                 ResultRow(title: "Вес",
                           value: String(format: "%.1f \(String(localized: "кг"))", actual),
-                          caption: adherence.deviationKg.map { deviation in
-                              // Ноль отклонения — это «ровно по плану», а не
-                              // «на 0.0 кг позади»: округление до десятых
-                              // делало из попадания отставание.
-                              let off = abs(deviation)
-                              guard off >= 0.05 else { return String(localized: "ровно по плану") }
-                              return String(format: deviation < 0
-                                            ? String(localized: "на %@ кг впереди плана")
-                                            : String(localized: "на %@ кг позади плана"),
-                                            String(format: "%.1f", off))
-                          })
+                          caption: adherence.deviationKg.map { adherence.deviationCaption($0) })
             } else {
                 ResultRow(title: "Ожидаемый вес сегодня",
                           value: String(format: "%.1f \(String(localized: "кг"))", adherence.expectedWeightToday))

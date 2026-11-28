@@ -14,13 +14,7 @@ struct PlanPhaseCard: View {
 
     private var index: Int? { plan.phaseIndex(on: today) }
     private var phase: PlanPhase? { index.map { plan.timeline[$0] } }
-
-    /// Неделя внутри идущей фазы — то, что меняется каждую неделю.
-    private var weekInPhase: Int? {
-        guard let index else { return nil }
-        let days = Calendar.current.dateComponents([.day], from: plan.startDate(ofPhaseAt: index), to: today).day ?? 0
-        return min(days / 7 + 1, plan.timeline[index].durationWeeks)
-    }
+    private var weekInPhase: (week: Int, total: Int)? { plan.weekInPhase(on: today) }
 
     /// Доля пройденного в идущей фазе — для заливки её отрезка.
     private var phaseProgress: Double {
@@ -37,8 +31,8 @@ struct PlanPhaseCard: View {
                 Text(verbatim: phase?.title ?? plan.title)
                     .font(.app(.title2, weight: .bold))
                 Spacer(minLength: 8)
-                if let phase, let week = weekInPhase {
-                    Text(String(format: String(localized: "неделя %lld из %lld"), week, phase.durationWeeks))
+                if let week = weekInPhase {
+                    Text(String(format: String(localized: "неделя %lld из %lld"), week.week, week.total))
                         .font(.app(.caption))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -136,11 +130,7 @@ struct PlanPhaseCard: View {
         // вес в стороне от плана: это известно с первого взвешивания.
         guard let observed = adherence.observedWeeklyRateKg else {
             guard let deviation = adherence.deviationKg else { return nil }
-            guard abs(deviation) >= 0.05 else { return String(localized: "ровно по плану") }
-            return String(format: deviation < 0
-                          ? String(localized: "на %@ кг впереди плана")
-                          : String(localized: "на %@ кг позади плана"),
-                          String(format: "%.1f", abs(deviation)))
+            return adherence.deviationCaption(deviation)
         }
         return String(format: String(localized: "%1$@ кг в неделю при плане %2$@"),
                       String(format: "%+.2f", observed), String(format: "%+.2f", planned))

@@ -399,6 +399,13 @@ struct PhaseAdviceTests {
 /// себе: допуск и вердикт — это решения, а не арифметика.
 struct PlanVerdictTests {
 
+    private func adherence(direction: Double) -> PlanAdherence {
+        PlanAdherence(expectedWeightToday: 76, actualWeightToday: 75,
+                      observedWeeklyRateKg: nil, projectedEndDate: nil,
+                      projectedWeightAtPlanEnd: nil, recalibratedDailyCalories: nil,
+                      status: .ahead, dataGap: nil, direction: direction)
+    }
+
     @Test func maintenanceIsNeverAhead() {
         // Поддержание никуда не ведёт, поэтому любой уход от нуля — уход
         // в сторону, в какую бы сторону он ни был.
@@ -414,6 +421,19 @@ struct PlanVerdictTests {
     @Test func onABulkItIsTheOtherWayAround() {
         #expect(PlanStatus.verdict(deviationKg: 1.0, direction: 1, tolerance: 0.3) == .ahead)
         #expect(PlanStatus.verdict(deviationKg: -1.0, direction: 1, tolerance: 0.3) == .behind)
+    }
+
+    /// Подпись к отклонению — теми же словами, что вердикт: один и тот же
+    /// минус на сушке значит «впереди», а на наборе — «позади».
+    @Test func theDeviationCaptionFollowsTheDirectionOfThePhase() {
+        let cut = adherence(direction: -1).deviationCaption(-1)
+        let bulk = adherence(direction: 1).deviationCaption(-1)
+        #expect(cut != bulk, "На сушке и наборе минус читается по-разному")
+
+        // На поддержании вперёд не уходит никто: вес просто ниже или выше.
+        let hold = adherence(direction: 0).deviationCaption(-1)
+        #expect(hold != cut)
+        #expect(hold != bulk)
     }
 
     @Test func insideTheToleranceEverythingIsOnTrack() {
@@ -440,6 +460,38 @@ struct PlanVerdictTests {
         #expect(PlanStatus.tolerance(plannedChangeKg: 0, settling: true) == Plan.settlingToleranceKg)
         #expect(PlanStatus.verdict(deviationKg: 1.4, direction: 0,
                                    tolerance: PlanStatus.tolerance(plannedChangeKg: 0, settling: true)) == .onTrack)
+    }
+}
+
+/// Один счётчик недели на «Сегодня» и на плане.
+///
+/// «Сегодня» показывала неделю всего плана, а карточка плана — неделю фазы:
+/// на третьей неделе набора это были «неделя 9 из 20» и «неделя 1 из 6» об
+/// одном и том же дне.
+struct PlanWeekCounterTests {
+    private let start = Calendar.current.startOfDay(for: Date())
+
+    private var plan: Plan {
+        Plan(startDate: start, startWeightKg: 80, phases: [
+            PlanPhase(intent: .cut, durationWeeks: 2, weeklyRatePercent: 0.5),
+            PlanPhase(intent: .bulk, durationWeeks: 6, weeklyRatePercent: 0.25),
+        ])
+    }
+
+    @Test func theWeekIsCountedInsideThePhaseNotAcrossThePlan() throws {
+        let date = Calendar.current.date(byAdding: .day, value: 2 * 7 + 9, to: start)!
+        let week = try #require(plan.weekInPhase(on: date))
+        #expect(week.week == 2, "Девятый день набора — вторая его неделя")
+        #expect(week.total == 6, "Счётчик — длина фазы, а не всего плана")
+    }
+
+    @Test func theFirstDayIsTheFirstWeekAndAfterTheEndThereIsNone() throws {
+        let first = try #require(plan.weekInPhase(on: start))
+        #expect(first.week == 1)
+        #expect(first.total == 2)
+
+        let after = Calendar.current.date(byAdding: .day, value: 8 * 7, to: start)!
+        #expect(plan.weekInPhase(on: after) == nil)
     }
 }
 

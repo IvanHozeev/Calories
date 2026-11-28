@@ -79,6 +79,11 @@ struct DayHint: Equatable, Identifiable, Sendable {
         static let onTarget = 10
     }
 
+    /// Подсказка про то, что сверх нормы: красится индиго, как излишек на кольце.
+    var marksExcess: Bool {
+        id.hasPrefix("dailyAdvice:fastGain:") || id.hasPrefix("dailyAdvice:overGoal:")
+    }
+
     private static func dayKey(_ date: Date, calendar: Calendar) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
@@ -98,6 +103,7 @@ struct DayHint: Equatable, Identifiable, Sendable {
         case .overGoal: key = "overGoal"
         case .underGoal: key = "underGoal"
         case .weightPlateau: key = "plateau"
+        case .fastGain: key = "fastGain"
         case .notLogging: key = "notLogging"
         case .noDinnerYet: key = "noDinnerYet"
         case .nothingToday: key = "nothingToday"

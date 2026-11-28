@@ -30,6 +30,8 @@ enum DailyAdvice: Equatable {
     /// повод пересмотреть дефицит, на наборе — недобор. На поддержании такого
     /// совета нет вовсе: ровный вес там и есть цель.
     case weightPlateau(days: Int, direction: PlateauDirection)
+    /// На наборе вес растёт быстрее половины процента в неделю — см. `GainPace`.
+    case fastGain(percent: Double)
     /// Не записывали еду 3+ дня.
     case notLogging(days: Int)
     /// Вечер, а еды почти нет — напомнить про ужин.
@@ -52,6 +54,7 @@ enum DailyAdvice: Equatable {
             return direction == .gaining
                 ? String(localized: "Вес не растёт")
                 : String(localized: "Вес стоит на месте")
+        case .fastGain: return String(localized: "Вес растёт быстро")
         case .notLogging: return String(localized: "Ты не записывал еду")
         case .noDinnerYet: return String(localized: "Вечер, а ужина ещё нет")
         case .nothingToday: return String(localized: "Сегодня ничего не записано")
@@ -74,6 +77,9 @@ enum DailyAdvice: Equatable {
             case .gaining:
                 return String(format: String(localized: "Вес не менялся %d дней. Для набора нормы мало — добавь еды."), days)
             }
+        case .fastGain(let percent):
+            return String(format: String(localized: "Вес растёт на %@%% в неделю — быстрее половины процента, и часть прироста уходит в жир. Можно немного убавить калории."),
+                          percent.formatted(.number.precision(.fractionLength(1))))
         case .notLogging(let days):
             return String(format: String(localized: "%d дней нет записей. Начни с одного приёма."), days)
         case .noDinnerYet:
@@ -100,7 +106,9 @@ enum DailyAdvice: Equatable {
     /// ужинать» конкретнее, чем «мало съедено».
     var priority: Int {
         switch self {
-        case .weightPlateau: return DayHint.Urgency.plateau
+        // Темп набора — та же ступень, что плато: оба говорят, что норма делает не
+        // то, и вместе не случаются.
+        case .weightPlateau, .fastGain: return DayHint.Urgency.plateau
         case .overGoal: return DayHint.Urgency.overGoal
         case .notLogging: return DayHint.Urgency.notLogging
         case .noDinnerYet, .nothingToday: return DayHint.Urgency.noDinnerYet
@@ -136,6 +144,7 @@ struct DailyAdviceEngine {
         weighIns: [AdviceWeighIn] = [],
         lastLoggedDay: Date?,
         intent: PlanIntent,
+        fastGainPercent: Double? = nil,
         wakeHour: Double = 7,
         sleepHour: Double = 23,
         now: Date = Date()
@@ -193,6 +202,11 @@ struct DailyAdviceEngine {
                 candidates.append(.weightPlateau(days: 14,
                                                  direction: intent == .cut ? .losing : .gaining))
             }
+        }
+
+        // Набор быстрее порога. Темп считает стор по взвешиваниям идущей фазы.
+        if intent == .bulk, let fastGainPercent {
+            candidates.append(.fastGain(percent: fastGainPercent))
         }
 
         // 4. Не записывали еду 3+ дня.

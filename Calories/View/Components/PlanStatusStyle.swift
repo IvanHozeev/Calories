@@ -8,6 +8,7 @@ extension PlanStatus {
         case .onTrack: return String(localized: "Идёшь по графику")
         case .ahead: return String(localized: "Опережаешь график")
         case .behind: return String(localized: "Отстаёшь от графика")
+        case .gainingFast: return String(localized: "Набор быстрее плана")
         }
     }
 
@@ -15,7 +16,7 @@ extension PlanStatus {
         switch self {
         case .insufficientData: return "clock"
         case .onTrack: return "checkmark.circle.fill"
-        case .ahead: return "arrow.up.circle.fill"
+        case .ahead, .gainingFast: return "arrow.up.circle.fill"
         case .behind: return "exclamationmark.triangle.fill"
         }
     }
@@ -25,6 +26,7 @@ extension PlanStatus {
         case .insufficientData: return .secondary
         case .onTrack: return Palette.good
         case .ahead: return Palette.tint
+        case .gainingFast: return Palette.over
         case .behind: return Palette.warn
         }
     }

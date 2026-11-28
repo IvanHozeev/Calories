@@ -58,5 +58,5 @@ struct DayHintRow: View {
 
     /// Цвет калорий, а не оранжевый: оранжевый — цвет жиров, и подсказка
     /// читалась ещё одним макросом.
-    private var tint: Color { ProgressRing.kcalColors[0] }
+    private var tint: Color { hint.marksExcess ? ProgressRing.overColor : ProgressRing.kcalColors[0] }
 }

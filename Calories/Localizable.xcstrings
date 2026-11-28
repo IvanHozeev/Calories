@@ -41610,6 +41610,194 @@
         }
       }
     },
+    "Вес растёт быстро" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوزن يزيد بسرعة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Gewicht steigt schnell"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight is rising fast"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El peso sube rápido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le poids monte vite"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המשקל עולה מהר"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O peso sobe rápido"
+          }
+        }
+      }
+    },
+    "Вес растёт на %@%% в неделю — быстрее половины процента, и часть прироста уходит в жир. Можно немного убавить калории." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وزنك يزيد %@%% في الأسبوع — أسرع من نصف بالمئة، وجزء من الزيادة دهون. يمكنك تقليل السعرات قليلًا."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Gewicht steigt um %@%% pro Woche – schneller als ein halbes Prozent, und ein Teil davon ist Fett. Du kannst die Kalorien etwas senken."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your weight is rising %@%% a week — faster than half a percent, and part of the gain goes to fat. You can trim calories a little."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu peso sube un %@%% por semana: más de medio punto, y parte de la ganancia es grasa. Puedes bajar un poco las calorías."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre poids monte de %@%% par semaine : plus d’un demi pour cent, et une partie de la prise est de la graisse. Vous pouvez réduire un peu les calories."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המשקל עולה ב-%@%% בשבוע — מהר מחצי אחוז, וחלק מהעלייה הוא שומן. אפשר להוריד מעט קלוריות."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu peso sobe %@%% por semana — mais que meio por cento, e parte do ganho vira gordura. Dá para reduzir um pouco as calorias."
+          }
+        }
+      }
+    },
+    "Набор быстрее плана" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الزيادة أسرع من الخطة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zunahme schneller als geplant"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gaining faster than planned"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ganas más rápido de lo previsto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prise plus rapide que prévu"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "העלייה מהירה מהתוכנית"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ganho mais rápido que o plano"
+          }
+        }
+      }
+    },
+    "Чтобы набирать по плану:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "للزيادة حسب الخطة:"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um nach Plan zuzunehmen:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To gain as planned:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para ganar según el plan:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour suivre le rythme prévu :"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כדי לעלות לפי התוכנית:"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para ganhar conforme o plano:"
+          }
+        }
+      }
+    },
     "Опережаешь график" : {
       "extractionState" : "manual",
       "localizations" : {

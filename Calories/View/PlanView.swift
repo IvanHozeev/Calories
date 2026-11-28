@@ -674,6 +674,8 @@ struct PlanView: View {
                     // Без вступления: вердикт «Опережаешь график» стоит выше,
                     // а что запас тратится один раз, видно по самим кнопкам.
                     aheadActions(plan: plan, adherence: adherence)
+                } else if adherence.status == .gainingFast {
+                    slowDownActions(plan: plan, adherence: adherence)
                 } else {
                     behindOrOnTrackActions(plan: plan, adherence: adherence)
                 }
@@ -775,6 +777,22 @@ struct PlanView: View {
                     // Меняется темп последней фазы, а не срок: просьба дойти до
                     // другого веса — про то, как быстро идти, а не когда кончить.
                     store.startPlan(plan.retargeted(to: rounded))
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func slowDownActions(plan: Plan, adherence: PlanAdherence) -> some View {
+        if let recalibrated = adherence.recalibratedDailyCalories, recalibrated < store.dailyGoal,
+           !plan.cyclingEnabled {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Чтобы набирать по плану:")
+                    .font(.app(.caption))
+                    .foregroundStyle(.secondary)
+                Button("Ставить \(recalibrated) ккал/день") {
+                    store.acceptRecalibratedGoal(recalibrated)
                 }
                 .buttonStyle(.bordered)
             }

@@ -274,6 +274,19 @@ extension CalorieStore {
     /// Куда сейчас ведёт режим: фаза плана, а без плана — цель профиля.
     var planIntent: PlanIntent { planIntent(on: Date()) }
 
+    /// Темп набора в процентах веса в неделю, если он заведомо быстрее половины
+    /// процента, иначе nil. Только на наборе; по взвешиваниям идущей фазы и не раньше,
+    /// чем улеглась вода после подъёма калорий.
+    func fastGainPercent(now: Date = Date()) -> Double? {
+        guard planIntent(on: now) == .bulk else { return nil }
+        var since = Date.distantPast
+        if isPremium, let plan, let index = plan.phaseIndex(on: now) {
+            guard !plan.isSettling(on: now) else { return nil }
+            since = plan.startDate(ofPhaseAt: index)
+        }
+        return GainPace.fastRate(weightEntries.map { (date: $0.date, kg: $0.weightKg) }, since: since, now: now)
+    }
+
     /// Куда вёл режим в этот день.
     ///
     /// Для разбора прошлого дня нужна фаза того дня, а не сегодняшняя: неделю
@@ -1045,11 +1058,14 @@ extension CalorieStore {
         let deviation = actualWeightToday - expectedWeightToday
         let phasePlannedChange = phaseTargetWeight - plan.weight(atStartOfPhaseAt: phaseIndex)
         let settling = plan.isSettling(on: today)
-        let status = PlanStatus.verdict(
+        let verdict = PlanStatus.verdict(
             deviationKg: deviation,
             direction: phase.intent.direction,
             tolerance: PlanStatus.tolerance(plannedChangeKg: phasePlannedChange, settling: settling)
         )
+        // «Опережаешь график» на быстром наборе звучало бы похвалой за жир.
+        let status: PlanStatus = verdict == .ahead && fastGainPercent(now: today) != nil
+            ? .gainingFast : verdict
 
         return PlanAdherence(
             expectedWeightToday: expectedWeightToday,

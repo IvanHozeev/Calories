@@ -35,8 +35,6 @@ struct AddEntryView: View {
     /// Стоял ли курсор в поиске, когда открыли экран веса: тогда, вернувшись, ставим
     /// его обратно, и клавиатура не уходит.
     @State private var searchWasFocused = false
-    /// Снимок прежнего экрана, пока новый не готов.
-    @State private var screenCover: ScreenCover?
     /// Курсор в строке поиска: им его и возвращаем, не закрывая сам поиск.
     @FocusState private var searchFieldFocused: Bool
     /// Счётчик запросов «прокрутить наверх». Прокрутка живёт внутри
@@ -708,13 +706,19 @@ struct AddEntryView: View {
             .safeAreaBar(edge: .bottom) { draftBar }
             .navigationDestination(item: $serving) { target in
                 servingScreen(target)
-                    .onAppear { revealScreen() }
             }
             // Вернулись с экрана веса — курсор обратно в поиск тем же кадром.
-            // Назад системным шевроном — без растворения, и фокус возвращается здесь.
+            // Уходили на экран веса из поиска — клавиатура возвращается, когда
+            // экран уже уехал: поднятая раньше, она въезжала бы вместе с ним сбоку.
             .onChange(of: serving) { old, new in
-                guard old != nil, new == nil, screenCover == nil else { return }
-                restoreSearchFocus()
+                guard old != nil, new == nil, searchWasFocused else { return }
+                searchWasFocused = false
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    guard serving == nil else { return }
+                    searchPresented = true
+                    searchFieldFocused = true
+                }
             }
             .sheet(isPresented: $showingScanner) {
                 BarcodeScannerSheet(store: store) { item in
@@ -1230,56 +1234,20 @@ struct AddEntryView: View {
     /// остаётся на месте и только меняется с буквенной на цифровую и обратно.
     private func openEditor(_ itemID: UUID) {
         searchWasFocused = searchFocused
-        switchScreen { serving = ServingTarget(itemID: itemID) }
+        dropKeyboard()
+        serving = ServingTarget(itemID: itemID)
     }
 
     private func closeEditor() {
-        switchScreen { serving = nil }
+        dropKeyboard()
+        serving = nil
     }
 
-    /// Смена экрана растворением вместо системного перехода.
-    ///
-    /// Переход `NavigationStack` ведёт UIKit: транзакцию SwiftUI он не слушает и увозит
-    /// клавиатуру вбок вместе с экраном. Поэтому анимации `UIView` на это время гасятся,
-    /// а без движения смена выглядела деревянной — прежний экран остаётся снимком поверх
-    /// нового и тает. Клавиатуре анимации возвращаются раньше, чем она появится: новая
-    /// выезжает снизу, как обычно.
-    private func switchScreen(_ change: () -> Void) {
-        screenCover?.remove()
-        screenCover = ScreenCover.make()
-        UIView.setAnimationsEnabled(false)
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction, change)
-        // Открытие снимает снимок само, когда экран веса появился. Это — для
-        // возврата и на случай, если появления не будет.
-        let cover = screenCover
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(serving == nil ? 60 : 800))
-            guard cover === screenCover else { return }
-            revealScreen()
-        }
-    }
-
-    /// Растворить снимок: новый экран под ним готов.
-    private func revealScreen() {
-        // Анимации возвращаются и без снимка: выключенными они остаться не должны.
-        screenCover?.fadeOut()
-        screenCover = nil
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(120))
-            UIView.setAnimationsEnabled(true)
-            // Клавиатура поиска — уже с анимациями: она выезжает снизу.
-            if serving == nil { restoreSearchFocus() }
-        }
-    }
-
-    /// Вернуть поиск, если с него и уходили на экран веса.
-    private func restoreSearchFocus() {
-        guard searchWasFocused else { return }
-        searchWasFocused = false
-        searchPresented = true
-        searchFieldFocused = true
+    /// Клавиатуру убираем до перехода: переход уводил бы её вбок вместе с экраном.
+    private func dropKeyboard() {
+        searchFieldFocused = false
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                        to: nil, from: nil, for: nil)
     }
 
     /// Калории остального приёма — чтобы кнопка на экране веса называла весь приём.

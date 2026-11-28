@@ -224,10 +224,9 @@ struct FoodQuantityView: View {
         // Задержка нужна, иначе клавиатура выезжает одновременно с переходом
         // и экран подлагивает.
         .task {
-            // Из приёма пищи экран открывается растворением, а системные анимации
-            // выключены ещё долю секунды: фокус после неё, чтобы клавиатура выехала
-            // снизу, а не выскочила.
-            try? await Task.sleep(for: .milliseconds(mealTime == nil ? 250 : 180))
+            // Из приёма пищи — после того как переход закончился: клавиатура
+            // выезжает снизу, а не въезжает сбоку вместе с экраном.
+            try? await Task.sleep(for: .milliseconds(mealTime == nil ? 250 : 450))
             // Штуки выбирают степпером, поля с клавиатурой нет.
             if !food.isPerUnit { gramsFocused = true }
         }
@@ -647,7 +646,7 @@ struct DishQuantityView: View {
         // Задержка нужна, иначе клавиатура выезжает одновременно с переходом
         // и экран подлагивает.
         .task {
-            try? await Task.sleep(for: .milliseconds(mealTime == nil ? 250 : 180))
+            try? await Task.sleep(for: .milliseconds(mealTime == nil ? 250 : 450))
             gramsFocused = true
         }
         .navigationTitle(dish.name)

@@ -247,6 +247,22 @@ final class StepStore {
         ])
     }
 
+    /// Активные калории берутся по всем источникам и объединёнными — той цифрой, что
+    /// показывает «Здоровье».
+    ///
+    /// Раньше брался один самый большой источник, да ещё отфильтрованный выбором
+    /// источника шагов, и цифра выходила в разы меньше, чем в «Здоровье»: калории за
+    /// разное время пишут разные устройства и приложения, и выбор «шаги считать по
+    /// телефону» выбрасывал всё, что насчитали часы и тренировки. Запрос статистики
+    /// без разбивки сам объединяет источники и убирает наложения.
+    private func energyPredicate(from start: Date, to end: Date) -> NSPredicate {
+        HKQuery.predicateForSamples(withStart: start, end: end)
+    }
+
+    nonisolated static func merged(_ stats: HKStatistics?, in unit: HKUnit) -> Double {
+        stats?.sumQuantity()?.doubleValue(for: unit) ?? 0
+    }
+
     /// Сколько вышло у самого полного источника, а не у всех вместе.
     ///
     /// Складывать источники нельзя: браслет, часы и телефон меряют один и тот
@@ -365,13 +381,12 @@ final class StepStore {
     private func fetchActiveCaloriesToday() {
         let type = HKQuantityType(.activeEnergyBurned)
         let start = Calendar.current.startOfDay(for: Date())
-        let predicate = samplePredicate(from: start, to: Date())
         let query = HKStatisticsQuery(
             quantityType: type,
-            quantitySamplePredicate: predicate,
-            options: [.cumulativeSum, .separateBySource]
+            quantitySamplePredicate: energyPredicate(from: start, to: Date()),
+            options: .cumulativeSum
         ) { [weak self] _, result, _ in
-            let kcal = Int(Self.best(result, in: .kilocalorie()))
+            let kcal = Int(Self.merged(result, in: .kilocalorie()))
             Task { @MainActor [weak self] in
                 self?.activeCaloriesToday = kcal
                 self?.rememberActiveCaloriesToday(kcal)
@@ -397,15 +412,15 @@ final class StepStore {
         interval.day = 1
         let query = HKStatisticsCollectionQuery(
             quantityType: type,
-            quantitySamplePredicate: samplePredicate(from: start, to: end),
-            options: [.cumulativeSum, .separateBySource],
+            quantitySamplePredicate: energyPredicate(from: start, to: end),
+            options: .cumulativeSum,
             anchorDate: start,
             intervalComponents: interval
         )
         query.initialResultsHandler = { [weak self] _, results, _ in
             var days: [ActivityDay] = []
             results?.enumerateStatistics(from: start, to: end) { stats, _ in
-                let kcal = Int(Self.best(stats, in: .kilocalorie()))
+                let kcal = Int(Self.merged(stats, in: .kilocalorie()))
                 guard kcal > 0 else { return }
                 days.append(ActivityDay(date: stats.startDate, steps: 0, activeCalories: kcal))
             }

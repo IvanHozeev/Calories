@@ -155,7 +155,7 @@ final class CaloriesUITests: XCTestCase {
     /// исключены: ищем саму строку.
     func foodRow(_ name: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS[c] %@ AND NOT (identifier IN {'quickAdd', 'quickSave', 'fridgeAdd'})",
+            .matching(NSPredicate(format: "label CONTAINS[c] %@ AND NOT (identifier IN {'removeFromMeal', 'quickSave', 'fridgeAdd'})",
                                   name)).firstMatch
     }
 
@@ -1112,8 +1112,38 @@ final class CaloriesUITests: XCTestCase {
                       "Быстрый выбор должен класть продукт в приём пищи")
     }
 
-    /// Галочка у строки записывает продукт в дневник сразу и закрывает лист, а
-    /// «+» только кладёт его в собираемый приём.
+    /// Тап по строке кладёт продукт в приём, «−» на ней же убирает обратно.
+    @MainActor
+    func testAnAddedRowCanBeTakenBackOut() {
+        // Два набора в поиске: на нагруженном симуляторе в минуту не укладывается.
+        executionTimeAllowance = 180
+        let app = launchApp()
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
+        openAddEntry(in: app)
+
+        let search = revealSearchField(in: app)
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "Не показалась строка поиска")
+        search.tap()
+        search.typeText("cottage cheese 180")
+
+        let minus = app.buttons.matching(identifier: "removeFromMeal").firstMatch
+        XCTAssertFalse(minus.exists, "«−» не должно быть, пока ничего не добавлено")
+        let quick = app.descendants(matching: .any)
+            .matching(identifier: "quickAddRow0").firstMatch
+        XCTAssertTrue(quick.waitForExistence(timeout: 5))
+        quick.tap()
+        XCTAssertTrue(app.buttons["saveMeal"].waitForExistence(timeout: 10))
+
+        // Фраза израсходована, и строка поиска очищена: ищем продукт ещё раз.
+        search.tap()
+        search.typeText("cottage cheese")
+        XCTAssertTrue(minus.waitForExistence(timeout: 8), "У добавленной строки нет «−»")
+        minus.tap()
+        XCTAssertTrue(minus.waitForNonExistence(timeout: 5),
+                      "«−» должна убирать продукт из приёма")
+    }
+
+    /// Галочка у строки записывает продукт в дневник сразу и закрывает лист.
     @MainActor
     func testTheCheckmarkSavesAFoodStraightAway() {
         let app = launchApp()

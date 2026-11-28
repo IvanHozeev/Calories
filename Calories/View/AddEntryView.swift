@@ -32,6 +32,11 @@ struct AddEntryView: View {
     /// Раскрыта ли строка поиска. Отдельно от `searchFocused`: то читает состояние
     /// у системы, а этим мы им управляем — возвращаем курсор после добавления.
     @State private var searchPresented = false
+    /// Стоял ли курсор в поиске, когда открыли экран веса: тогда, вернувшись, ставим
+    /// его обратно, и клавиатура не уходит.
+    @State private var searchWasFocused = false
+    /// Снимок прежнего экрана, пока новый не готов.
+    @State private var screenCover: ScreenCover?
     /// Курсор в строке поиска: им его и возвращаем, не закрывая сам поиск.
     @FocusState private var searchFieldFocused: Bool
     /// Счётчик запросов «прокрутить наверх». Прокрутка живёт внутри
@@ -339,6 +344,7 @@ struct AddEntryView: View {
         return FoodRow(
             name: match.dish.name,
             calories: Int((Double(match.dish.totalCalories) * factor).rounded()),
+            caloriesPer100g: totalGrams > 0 ? match.dish.caloriesPer100g : nil,
             portion: String(format: "%.0f г", grams),
             macros: Macros(
                 protein: match.dish.totalMacros.protein * factor,
@@ -477,19 +483,20 @@ struct AddEntryView: View {
             traits: add.food.traits,
             // Приём при поиске лежит под результатами, поэтому добавленное видно
             // прямо в строке; «−» убирает его обратно.
-            quickAdd: { toggleQuickAdd(add) },
-            isAdded: draftItems.contains { $0.name == add.food.name }
+            remove: removal(of: add.food.name, query: add.queryName),
+            addsToMeal: true
         )
     }
 
-    private func toggleQuickAdd(_ add: QuickAdd) {
-        guard let index = draftItems.lastIndex(where: { $0.name == add.food.name }) else {
-            quickAdd(add)
-            return
+    /// «−» у строки, которая уже в приёме; у остальных — ничего.
+    private func removal(of name: String, query: String? = nil) -> (() -> Void)? {
+        guard draftItems.contains(where: { $0.name == name }) else { return nil }
+        return {
+            guard let index = draftItems.lastIndex(where: { $0.name == name }) else { return }
+            draftItems.remove(at: index)
+            if let query { consumedQueryNames.remove(query) }
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
-        draftItems.remove(at: index)
-        consumedQueryNames.remove(add.queryName)
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     /// Тап по быстрой строке. В черновик, а не в дневник: приём ещё собирают,
@@ -701,6 +708,13 @@ struct AddEntryView: View {
             .safeAreaBar(edge: .bottom) { draftBar }
             .navigationDestination(item: $serving) { target in
                 servingScreen(target)
+                    .onAppear { revealScreen() }
+            }
+            // Вернулись с экрана веса — курсор обратно в поиск тем же кадром.
+            // Назад системным шевроном — без растворения, и фокус возвращается здесь.
+            .onChange(of: serving) { old, new in
+                guard old != nil, new == nil, screenCover == nil else { return }
+                restoreSearchFocus()
             }
             .sheet(isPresented: $showingScanner) {
                 BarcodeScannerSheet(store: store) { item in
@@ -958,7 +972,7 @@ struct AddEntryView: View {
                     .contentShape(Rectangle())
                     .onTapGesture {
                         guard item.grams != nil || item.pieces != nil else { return }
-                        serving = ServingTarget(itemID: item.id)
+                        openEditor(item.id)
                     }
                     .swipeActions(edge: .trailing) {
                         Button(role: .destructive) {
@@ -1187,7 +1201,7 @@ struct AddEntryView: View {
                                  restOfMealCalories: restOfMeal(excluding: itemID),
                                  isPushed: true, mealTime: $selectedDate) { edited in
                     apply(edited, to: itemID)
-                    serving = nil
+                    closeEditor()
                 }
             } else if let amount = item.pieces.map({ $0 * 100 }) ?? item.grams, amount > 0 {
                 FoodQuantityView(food: per100g(item, grams: amount, perUnit: item.pieces != nil), grams: amount,
@@ -1203,10 +1217,69 @@ struct AddEntryView: View {
                     apply(edited, to: itemID)
                     // Закрываем сами: экран показан из этого состояния, убрать его надо
                     // тем же, чем открыли.
-                    serving = nil
+                    closeEditor()
                 }
             }
         }
+    }
+
+    /// Экран веса открывается и закрывается без перехода.
+    ///
+    /// С переходом клавиатура поиска уезжала, экран въезжал сбоку, и цифровая клавиатура
+    /// поднималась снизу через секунду; назад — то же самое. Без анимации клавиатура
+    /// остаётся на месте и только меняется с буквенной на цифровую и обратно.
+    private func openEditor(_ itemID: UUID) {
+        searchWasFocused = searchFocused
+        switchScreen { serving = ServingTarget(itemID: itemID) }
+    }
+
+    private func closeEditor() {
+        switchScreen { serving = nil }
+    }
+
+    /// Смена экрана растворением вместо системного перехода.
+    ///
+    /// Переход `NavigationStack` ведёт UIKit: транзакцию SwiftUI он не слушает и увозит
+    /// клавиатуру вбок вместе с экраном. Поэтому анимации `UIView` на это время гасятся,
+    /// а без движения смена выглядела деревянной — прежний экран остаётся снимком поверх
+    /// нового и тает. Клавиатуре анимации возвращаются раньше, чем она появится: новая
+    /// выезжает снизу, как обычно.
+    private func switchScreen(_ change: () -> Void) {
+        screenCover?.remove()
+        screenCover = ScreenCover.make()
+        UIView.setAnimationsEnabled(false)
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction, change)
+        // Открытие снимает снимок само, когда экран веса появился. Это — для
+        // возврата и на случай, если появления не будет.
+        let cover = screenCover
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(serving == nil ? 60 : 800))
+            guard cover === screenCover else { return }
+            revealScreen()
+        }
+    }
+
+    /// Растворить снимок: новый экран под ним готов.
+    private func revealScreen() {
+        // Анимации возвращаются и без снимка: выключенными они остаться не должны.
+        screenCover?.fadeOut()
+        screenCover = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(120))
+            UIView.setAnimationsEnabled(true)
+            // Клавиатура поиска — уже с анимациями: она выезжает снизу.
+            if serving == nil { restoreSearchFocus() }
+        }
+    }
+
+    /// Вернуть поиск, если с него и уходили на экран веса.
+    private func restoreSearchFocus() {
+        guard searchWasFocused else { return }
+        searchWasFocused = false
+        searchPresented = true
+        searchFieldFocused = true
     }
 
     /// Калории остального приёма — чтобы кнопка на экране веса называла весь приём.
@@ -1327,20 +1400,6 @@ struct AddEntryView: View {
         add(item, source: store.foodNamed(pair.name).map { .food($0, savable: false) })
     }
 
-    /// «+» и «−» у строки блюда — тот же выключатель, что у продукта.
-    private func toggleQuick(_ dish: Dish) {
-        if let index = draftItems.lastIndex(where: { $0.name == dish.name }) {
-            draftItems.remove(at: index)
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            return
-        }
-        let item = Self.quickItem(for: dish, remainingGrams: store.batchState(of: dish)?.remainingGrams)
-        logChoice(dish.name, source: "dish", grams: item.grams)
-        draftItems.append(item)
-        draftSources[item.id] = .dish(dish)
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-    }
-
     /// Записать в журнал поиска, что выбрали.
     ///
     /// Раньше выбор писался только из быстрого добавления, и нажатия на
@@ -1441,9 +1500,9 @@ struct AddEntryView: View {
             micros: store.notableMicronutrients(forFoodNamed: food.name, grams: grams),
             offersVitamins: store.foodsOfferedVitamins.contains(food.id),
             traits: food.traits,
-            quickAdd: { toggleQuick(food) },
+            remove: removal(of: food.name),
             quickSave: { saveNow(food) },
-            isAdded: draftItems.contains { $0.name == food.name }
+            addsToMeal: true
         )
     }
 
@@ -1463,24 +1522,7 @@ struct AddEntryView: View {
         if draftItems.isEmpty { finish() }
     }
 
-    /// Продукт в приём одним касанием — с той порцией, что стоит в строке.
-    ///
-    /// Повторное нажатие убирает его: «+» и галочка — один выключатель, и
-    /// ошибочно добавленное не приходится искать в черновике.
-    private func toggleQuick(_ food: FoodItem) {
-        if let index = draftItems.lastIndex(where: { $0.name == food.name }) {
-            _ = draftItems.remove(at: index)
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            return
-        }
-        let item = Self.quickItem(for: food, usualGrams: usualGrams(food))
-        logChoice(food.name, source: "food", grams: item.grams)
-        draftItems.append(item)
-        draftSources[item.id] = .food(food, savable: !isSaved(food))
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-    }
-
-    /// Что кладётся в приём по «+»: обычная порция, иначе порция продукта,
+    /// Что кладётся в приём тапом по строке: обычная порция, иначе порция продукта,
     /// иначе сто граммов. Продукту «на штуку» — одна штука.
     static func quickItem(for food: FoodItem, usualGrams: Double?) -> MealItem {
         if food.isPerUnit {
@@ -1518,8 +1560,8 @@ struct AddEntryView: View {
             macros: dish.servingMacros,
             micros: store.notableMicronutrients(forFoodNamed: dish.name, grams: dish.servingGrams),
             traits: dish.traits,
-            quickAdd: { toggleQuick(dish) },
-            isAdded: draftItems.contains { $0.name == dish.name }
+            remove: removal(of: dish.name),
+            addsToMeal: true
         )
     }
 }

@@ -30,14 +30,15 @@ struct FoodRow: View {
     /// строкой в цвет своего доминирующего макроса. Одиночный продукт —
     /// без этого, как раньше.
     var parts: [FoodPart] = []
-    /// Положить в приём одним касанием, с обычной порцией. nil — кнопки нет:
-    /// в дневнике и в «Рационе» строку нажимают, чтобы открыть, а не добавить.
-    var quickAdd: (() -> Void)? = nil
-    /// Сохранить в дневник сразу, с обычной порцией, не заходя на экран порции:
-    /// «+» кладёт в собираемый приём, галочка записывает. nil — кнопки нет.
+    /// Убрать из собираемого приёма. Кладёт в приём тап по самой строке,
+    /// поэтому кнопка появляется только у того, что уже добавлено.
+    var remove: (() -> Void)? = nil
+    /// Сохранить в дневник сразу, с обычной порцией, не заходя на экран порции.
+    /// nil — кнопки нет.
     var quickSave: (() -> Void)? = nil
-    /// Уже в приёме: «+» рисуется чёрной «−», повторное нажатие убирает.
-    var isAdded: Bool = false
+    /// Строка из списка, который собирает приём: место справа под кнопку
+    /// держится всегда, чтобы числа калорий стояли в одну колонку.
+    var addsToMeal: Bool = false
 
     /// Одна часть составного приёма: имя, цвет своего доминирующего макроса
     /// и вес в граммах — чтобы показать «Молоко 3% 300 г» вместо просто
@@ -197,30 +198,25 @@ struct FoodRow: View {
         .accessibilityIdentifier("vitaminOffer")
     }
 
-    /// «+» в круге; в приёме — чёрная галочка. Круг 28 точек, касание 44.
-    ///
-    /// Строка целиком открывает экран порции, и обычную порцию там
-    /// подтверждали вторым касанием. Для продукта, который едят всегда в
-    /// одном количестве, это лишнее: «+» кладёт его в приём сразу, с той
-    /// порцией, что стоит в строке.
-    private func quickAddButton(_ action: @escaping () -> Void) -> some View {
+    /// Чёрная «−» у добавленного: круг 28 точек, на месте галочки.
+    private func removeButton(_ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack {
-                Circle()
-                    .fill(isAdded ? Color.primary : Color.secondary.opacity(0.16))
-                Image(systemName: isAdded ? "minus" : "plus")
+                Circle().fill(Color.primary)
+                Image(systemName: "minus")
                     .font(.app(size: 13, weight: .bold))
-                    .foregroundStyle(isAdded ? Color(.systemBackground) : Color.accentColor)
+                    .foregroundStyle(Color(.systemBackground))
             }
             .frame(width: 28, height: 28)
-            .frame(width: 44, height: 40)
+            .frame(width: Self.actionWidth, height: 40)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: "\(String(localized: "Добавить")) \(name)"))
-        .accessibilityAddTraits(isAdded ? .isSelected : [])
-        .accessibilityIdentifier("quickAdd")
+        .accessibilityLabel(Text(verbatim: "\(String(localized: "Убрать")) \(name)"))
+        .accessibilityIdentifier("removeFromMeal")
     }
+
+    private static let actionWidth: CGFloat = 36
 
     /// Галочка: записать в дневник сразу, без экрана порции.
     private func quickSaveButton(_ action: @escaping () -> Void) -> some View {
@@ -232,7 +228,7 @@ struct FoodRow: View {
                     .foregroundStyle(Color.accentColor)
             }
             .frame(width: 28, height: 28)
-            .frame(width: 36, height: 40)
+            .frame(width: Self.actionWidth, height: 40)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -334,7 +330,7 @@ struct FoodRow: View {
                 Text(verbatim: "\(calories)")
                     .font(.app(.subheadline, weight: EnergyDensity.weight(caloriesPer100g)))
                     .monospacedDigit()
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(EnergyDensity.tint(caloriesPer100g))
                 Text("ккал")
                     .font(.app(.caption2))
                     .foregroundStyle(.secondary)
@@ -345,15 +341,21 @@ struct FoodRow: View {
             .fixedSize()
             // Число не липнет к правому краю ячейки: без отступа «ккал»
             // упиралось в границу списка, и строка выглядела обрезанной.
-            .padding(.trailing, quickAdd == nil ? 6 : 0)
+            .padding(.trailing, addsToMeal ? 0 : 6)
 
-            if let quickAdd {
-                quickAddButton(quickAdd)
-                    .padding(.trailing, quickSave == nil ? -6 : 0)
-            }
-            if let quickSave {
-                quickSaveButton(quickSave)
-                    .padding(.trailing, -6)
+            if addsToMeal {
+                // Одно место на два действия: пока строка не в приёме — записать
+                // сразу, а добавленную записывать поверх приёма незачем.
+                Group {
+                    if let remove {
+                        removeButton(remove)
+                    } else if let quickSave {
+                        quickSaveButton(quickSave)
+                    } else {
+                        Color.clear.frame(width: Self.actionWidth, height: 40)
+                    }
+                }
+                .padding(.trailing, -6)
             }
         }
         // Воздуха побольше: ярусы через три точки, вертикальный отступ

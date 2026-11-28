@@ -30,7 +30,7 @@ enum ExplanationLevel: String, CaseIterable, Identifiable, Sendable {
     var summary: String {
         switch self {
         case .novice: return String(localized: "Объясняем, откуда берутся числа и что с ними делать")
-        case .expert: return String(localized: "Только суть, без разъяснений")
+        case .expert: return String(localized: "Только суть")
         }
     }
 

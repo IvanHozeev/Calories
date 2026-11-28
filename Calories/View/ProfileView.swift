@@ -467,7 +467,8 @@ private extension ProfileView {
         .id(appAccent)
         settingLabel(systemImage: "figure.stand") {
             HStack {
-                Text(LocalizedStringKey(useImperial ? "Рост, фт+дюйм" : "Рост, см"))
+                // Без единиц в подписи: значение справа уже несёт их, и «см» стояло дважды.
+                Text("Рост")
                 Spacer()
                 Text(heightDisplayText(draft.heightTenths))
                     .foregroundStyle(.secondary)

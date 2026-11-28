@@ -21,6 +21,10 @@ struct NutritionSection: View {
             } label: {
                 macroLabel("Белки", color: MacroKind.protein.color,
                            perKg: Double(draft.activeProteinTenths) / 10,
+                           // От чего считано: «2,2 г/кг» от сухой массы и от всего веса —
+                           // разные граммы, а на разборе дня белок делят на весь вес.
+                           unit: draft.proteinBasis == .leanMass
+                               ? String(localized: "г/кг сухой массы") : String(localized: "г/кг"),
                            grams: draft.profile.proteinTargetGrams(from: measurement))
             }
             .accessibilityIdentifier("openProteinTarget")
@@ -88,7 +92,8 @@ struct NutritionSection: View {
 
     /// Белок и жир одной строкой: точка цвета макроса, подпись, «1,7 г/кг · 136 г».
     private func macroLabel(_ title: LocalizedStringKey, color: Color,
-                            perKg: Double, grams: Double) -> some View {
+                            perKg: Double, unit: String = String(localized: "г/кг"),
+                            grams: Double) -> some View {
         HStack(spacing: 12) {
             // Точка в колонке значков: у макроса нет символа, а цвет — его
             // имя на всём остальном экране.
@@ -99,8 +104,8 @@ struct NutritionSection: View {
             Text(title)
                 .foregroundStyle(Color.primary)
             Spacer()
-            Text(verbatim: String(format: "%.1f \(String(localized: "г/кг")) · %d \(String(localized: "г"))",
-                                  perKg, Int(grams.rounded())))
+            Text(verbatim: String(format: "%.1f %@ · %d \(String(localized: "г"))",
+                                  perKg, unit, Int(grams.rounded())))
                 .font(.app(.subheadline))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()

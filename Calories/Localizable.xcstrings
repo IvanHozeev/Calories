@@ -16104,6 +16104,53 @@
         }
       }
     },
+    "г/кг сухой массы" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جم/كجم من الكتلة الصافية"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "g/kg fettfrei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "g/kg lean"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "g/kg magra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "g/kg maigre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ג'/ק\"ג מסה רזה"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "g/kg magra"
+          }
+        }
+      }
+    },
     "г/кг" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -57237,53 +57284,6 @@
         }
       }
     },
-    "Рост, фт+дюйм" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الطول، قدم+بوصة"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Größe, Fuß+Zoll"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Height, ft+in"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Altura, pie+pulg"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Taille, pied+pouce"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "גובה, פיט+אינץ'"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Altura, pé+pol"
-          }
-        }
-      }
-    },
     "Рош ха-Шана" : {
       "localizations" : {
         "ar" : {
@@ -66197,49 +66197,49 @@
         }
       }
     },
-    "Только суть, без разъяснений" : {
+    "Только суть" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الأساسيات فقط بلا شروح"
+            "value" : "الأساسيات فقط"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nur das Wesentliche, ohne Erklärungen"
+            "value" : "Nur das Wesentliche"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Just the essentials, no explanations"
+            "value" : "Just the essentials"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo lo esencial, sin explicaciones"
+            "value" : "Solo lo esencial"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’essentiel, sans explications"
+            "value" : "Juste l’essentiel"
           }
         },
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "רק העיקר, בלי הסברים"
+            "value" : "רק העיקר"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Só o essencial, sem explicações"
+            "value" : "Só o essencial"
           }
         }
       }

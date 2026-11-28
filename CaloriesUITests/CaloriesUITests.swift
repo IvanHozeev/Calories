@@ -1378,6 +1378,11 @@ final class CaloriesUITests: XCTestCase {
         subscription.tap()
         XCTAssertTrue(app.navigationBars["Subscription"].waitForExistence(timeout: 5))
 
+        // Пэйвол — не раздел приложения: таббар под ним уводил бы из покупки
+        // и отнимал у нижней кнопки полосу.
+        XCTAssertTrue(app.tabBars.buttons["Profile"].waitForNonExistence(timeout: 3),
+                      "На пэйволе не должно быть таббара")
+
         XCTAssertTrue(app.buttons["restorePurchases"].exists,
                       "Восстановление покупок обязательно для App Review")
         // Строки предложения зависят от ответов онбординга; «Видно, что

@@ -183,27 +183,36 @@ extension CalorieStore {
             candidates.append((updatedAt, food))
         }
 
-        recentFoods = candidates
+        let latestFoods = candidates
             .sorted { $0.date > $1.date }
             .prefix(Self.recentLimit)
-            .map(\.food)
+        recentFoods = latestFoods.map(\.food)
 
+        // Когда рецепт в последний раз ели.
+        var eaten: [String: Date] = [:]
+        for entry in entries where dishNames.contains(entry.name) && eaten[entry.name] == nil {
+            eaten[entry.name] = entry.date
+        }
         var seenDishes = Set<String>()
         var dishCandidates: [(date: Date, dish: Dish)] = []
-        for entry in entries {
-            guard !seenDishes.contains(entry.name) else { continue }
-            guard let dish = dishes.first(where: { $0.name == entry.name }) else { continue }
-            seenDishes.insert(entry.name)
-            dishCandidates.append((entry.date, dish))
-        }
         for dish in dishes where !seenDishes.contains(dish.name) {
             seenDishes.insert(dish.name)
-            dishCandidates.append((dish.updatedAt ?? dish.createdAt, dish))
+            // Свежее из двух: когда ели и когда заводили или правили. Только что
+            // сваренное недавнее, даже если в прошлый раз его ели месяц назад.
+            let touched = dish.updatedAt ?? dish.createdAt
+            dishCandidates.append((max(eaten[dish.name] ?? touched, touched), dish))
         }
-        recentDishes = dishCandidates
+        let latestDishes = dishCandidates
             .sorted { $0.date > $1.date }
             .prefix(Self.recentLimit)
-            .map(\.dish)
+        recentDishes = latestDishes.map(\.dish)
+
+        // Одним списком по дате: пока рецепты шли после двенадцати продуктов, только
+        // что заведённый рецепт в «Недавнем» было не найти.
+        recentItems = (latestFoods.map { (date: $0.date, item: RecentItem.food($0.food)) }
+                       + latestDishes.map { (date: $0.date, item: RecentItem.dish($0.dish)) })
+            .sorted { $0.date > $1.date }
+            .map(\.item)
     }
 
     /// Чем показать продукт в «Недавнем».
@@ -276,5 +285,18 @@ extension CalorieStore {
             }
         }
         foodsOfferedVitamins = offered
+    }
+}
+
+/// Строка «Недавнего»: продукт или рецепт.
+enum RecentItem: Identifiable {
+    case food(FoodItem)
+    case dish(Dish)
+
+    var id: UUID {
+        switch self {
+        case .food(let food): return food.id
+        case .dish(let dish): return dish.id
+        }
     }
 }

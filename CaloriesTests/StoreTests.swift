@@ -245,6 +245,23 @@ struct CalorieStoreTests {
         #expect(store.recentFoods.map(\.name) == ["Первый", "Второй"])
     }
 
+    /// Только что заведённый рецепт — первым в «Недавнем», выше съеденного раньше.
+    @Test func recentItems_aNewDishComesFirst() {
+        for index in 0..<CalorieStore.recentLimit {
+            store.add(name: "Продукт \(index)", calories: 100, grams: 100,
+                      date: Date().addingTimeInterval(-Double(index + 1) * 600))
+        }
+        store.addDish(name: "Новое рагу", ingredients: [
+            DishIngredient(foodName: "Картофель", caloriesPer100g: 80, macrosPer100g: .zero, grams: 500),
+        ])
+
+        guard case .dish(let first) = store.recentItems.first else {
+            Issue.record("Первым в «Недавнем» должен быть новый рецепт")
+            return
+        }
+        #expect(first.name == "Новое рагу")
+    }
+
     @Test func recentFoods_skipsEntriesWithoutWeight() {
         store.add(name: "Быстрая запись", calories: 500)
 

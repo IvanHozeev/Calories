@@ -37,11 +37,14 @@ struct FoodQuantityView: View {
 
     /// Время приёма — когда экран открыт из приёма пищи и записать его можно отсюда.
     private let mealTime: Binding<Date>?
+    /// Калории остальных позиций приёма — для подписи «Сохранить обед».
+    private let restOfMealCalories: Int
 
     init(food: FoodItem, grams initialGrams: Double? = nil, addTitle: LocalizedStringKey = "В приём пищи",
          onSave: (() -> Void)? = nil, onAddAndSave: ((MealItem) -> Void)? = nil,
-         impactBase: MealImpact.Base? = nil,
+         impactBase: MealImpact.Base? = nil, restOfMealCalories: Int = 0,
          isPushed: Bool = false, mealTime: Binding<Date>? = nil, onAdd: @escaping (MealItem) -> Void) {
+        self.restOfMealCalories = restOfMealCalories
         self.mealTime = mealTime
         self.isPushed = isPushed
         self.impactBase = impactBase
@@ -262,17 +265,11 @@ struct FoodQuantityView: View {
             HStack(spacing: 10) {
                 // Второй сценарий: не копить приём пищи, а записать продукт сразу.
                 if let onAddAndSave {
-                    Button {
+                    SaveMealButton(mealTime: mealTime?.wrappedValue,
+                                   calories: restOfMealCalories + calories,
+                                   impact: impactBase.map { MealImpact(base: $0, thisCalories: calories, thisMacros: macros) }) {
                         onAddAndSave(mealItem)
-                    } label: {
-                        Text("Сохранить")
-                            .frame(maxWidth: .infinity)
                     }
-                    // Вторая кнопка серая, главная чёрная: «записать сразу» —
-                    // запасное действие, а не то, ради чего пришли.
-                    .buttonStyle(.secondaryAction)
-                    .accessibilityIdentifier("addAndSave")
-                    .accessibilityLabel("Добавить и сохранить")
                 }
 
                 Button {
@@ -427,6 +424,43 @@ private struct QuickAmounts: View {
     }
 }
 
+/// «Сохранить» слева от главной кнопки: записать всё сразу.
+///
+/// Из приёма пищи говорит, что именно запишется — приём по времени и его калории, — и
+/// цветом, что станет с нормой. Пока запас есть, остаётся тихой серой: главная кнопка
+/// рядом чёрная, и две громкие спорили бы. Вне приёма — просто «Сохранить».
+private struct SaveMealButton: View {
+    let mealTime: Date?
+    let calories: Int
+    let impact: MealImpact?
+    let action: () -> Void
+
+    private var title: String {
+        guard let mealTime else { return String(localized: "Сохранить") }
+        return "\(MealPeriod.period(for: mealTime).saveTitle) · \(calories) \(String(localized: "ккал"))"
+    }
+
+    private var button: some View {
+        Button(action: action) {
+            Text(verbatim: title)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity)
+        }
+        .accessibilityIdentifier("addAndSave")
+        .accessibilityLabel(mealTime == nil ? Text("Добавить и сохранить") : Text(verbatim: title))
+    }
+
+    var body: some View {
+        let state = mealTime == nil ? MealImpact.DayState.room : (impact?.dayState ?? .room)
+        if state == .room {
+            button.buttonStyle(.secondaryAction)
+        } else {
+            button.buttonStyle(MainActionButtonStyle(fill: state.buttonColor))
+        }
+    }
+}
+
 struct DishQuantityView: View {
     let dish: Dish
     let onAdd: (MealItem) -> Void
@@ -448,13 +482,15 @@ struct DishQuantityView: View {
     private let impactBase: MealImpact.Base?
 
     private let mealTime: Binding<Date>?
+    private let restOfMealCalories: Int
 
     /// - Parameter grams: вес, с которым открыть, — у позиции, уже лежащей в приёме.
     init(dish: Dish, grams initialGrams: Double? = nil, addTitle: LocalizedStringKey = "В приём пищи",
          onAddAndSave: ((MealItem) -> Void)? = nil,
          remainingGrams: Double? = nil,
-         impactBase: MealImpact.Base? = nil,
+         impactBase: MealImpact.Base? = nil, restOfMealCalories: Int = 0,
          isPushed: Bool = false, mealTime: Binding<Date>? = nil, onAdd: @escaping (MealItem) -> Void) {
+        self.restOfMealCalories = restOfMealCalories
         self.mealTime = mealTime
         self.isPushed = isPushed
         self.impactBase = impactBase
@@ -593,15 +629,11 @@ struct DishQuantityView: View {
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 10) {
                 if let onAddAndSave {
-                    Button {
+                    SaveMealButton(mealTime: mealTime?.wrappedValue,
+                                   calories: restOfMealCalories + calories,
+                                   impact: impactBase.map { MealImpact(base: $0, thisCalories: calories, thisMacros: macros) }) {
                         onAddAndSave(MealItem(name: dish.name, calories: calories, macros: macros, grams: grams))
-                    } label: {
-                        Text("Сохранить")
-                            .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.secondaryAction)
-                    .accessibilityIdentifier("addAndSave")
-                    .accessibilityLabel("Добавить и сохранить")
                 }
 
                 Button {

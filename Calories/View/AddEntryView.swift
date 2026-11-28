@@ -153,9 +153,13 @@ struct AddEntryView: View {
 
     private var isSearching: Bool { results.isSearching }
 
-    /// Недавнее: без поиска — прямо из дневника, при поиске — отфильтрованное снимком.
-    private var shownRecentFoods: [FoodItem] { isSearching ? results.recentFoods : store.recentFoods }
-    private var shownRecentDishes: [Dish] { isSearching ? results.recentDishes : store.recentDishes }
+    /// Недавнее, продукты и рецепты вперемешку по дате; при поиске — только то, что
+    /// оставил в нём снимок.
+    private var shownRecent: [RecentItem] {
+        guard isSearching else { return store.recentItems }
+        let kept = Set(results.recentFoods.map(\.id) + results.recentDishes.map(\.id))
+        return store.recentItems.filter { kept.contains($0.id) }
+    }
 
     /// Всё, что меняется вместе с набранной буквой, меняется одним разом: снимок
     /// считается здесь же, и экран перерисовывается один раз, с готовым списком.
@@ -639,10 +643,20 @@ struct AddEntryView: View {
             .onChange(of: scrollToTopTicket) { _, _ in
                 scroll.scrollTo(Self.draftAnchor, anchor: .top)
             }
+            // Первое добавление в приём — наверх: карточка дня и состав только что
+            // появились, и из середины списка их не видно. Со следующего тика: в этот
+            // их секций в списке ещё нет.
+            .onChange(of: draftItems.isEmpty) { wasEmpty, isEmpty in
+                guard wasEmpty, !isEmpty else { return }
+                Task { @MainActor in scrollToTopTicket += 1 }
+            }
             .glassRow()
             // Первый блок сразу под шапкой: системный отступ над списком оставлял
             // пустую полосу в палец высотой.
             .contentMargins(.top, 8, for: .scrollContent)
+            // И между блоками тесно: без этого первый заголовок («Вчера в это время»,
+            // «Быстрое добавление») отступал от шапки на пол-ладони.
+            .listSectionSpacing(.compact)
             // Своя подложка вместо системной: при раскрытии строки поиска система
             // подкладывает под список контейнер результатов со своим фоном, и он
             // на светлой теме просвечивает белым сквозь матовые строки.
@@ -812,16 +826,17 @@ struct AddEntryView: View {
                 Button {
                     saveDraft()
                 } label: {
-                    Text(verbatim: "\(String(localized: "Сохранить")) · \(draftTotalCalories) \(String(localized: "ккал"))")
+                    Text(verbatim: "\(MealPeriod.period(for: selectedDate).saveTitle) · \(draftTotalCalories) \(String(localized: "ккал"))")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity)
                         .fontWeight(.semibold)
                         .foregroundStyle(Palette.onBrand)
                 }
                 .buttonStyle(.glassProminent)
-                // Чёрная в светлой теме и белая в тёмной, как главные кнопки
-                // остальных экранов: акцент приложения настраивается, а эта
-                // кнопка должна читаться при любом.
-                .tint(Palette.brand)
+                // Цвет говорит, что станет с нормой: см. `DayState.buttonColor`.
+                // Не акцент приложения: он настраивается и значил бы другое.
+                .tint((mealImpact?.dayState ?? .room).buttonColor)
                 .accessibilityIdentifier("saveMeal")
             }
             // Стекло и крупный размер — те же, что у кнопок в тулбаре: полоса
@@ -1032,17 +1047,19 @@ struct AddEntryView: View {
                                 })
         }
 
-        if !shownRecentFoods.isEmpty || !shownRecentDishes.isEmpty {
+        if !shownRecent.isEmpty {
             Section {
-                ForEach(shownRecentFoods) { food in
-                    foodRow(food)
-                        .contentShape(Rectangle())
-                        .onTapGesture { add(food, savable: false) }
-                }
-                ForEach(shownRecentDishes) { dish in
-                    dishRow(dish)
-                        .contentShape(Rectangle())
-                        .onTapGesture { add(dish) }
+                ForEach(shownRecent) { recent in
+                    switch recent {
+                    case .food(let food):
+                        foodRow(food)
+                            .contentShape(Rectangle())
+                            .onTapGesture { add(food, savable: false) }
+                    case .dish(let dish):
+                        dishRow(dish)
+                            .contentShape(Rectangle())
+                            .onTapGesture { add(dish) }
+                    }
                 }
             } header: {
                 Text("Недавнее").listSectionTitle()
@@ -1167,6 +1184,7 @@ struct AddEntryView: View {
                                  },
                                  remainingGrams: store.batchState(of: dish)?.remainingGrams,
                                  impactBase: impactBase(excluding: itemID),
+                                 restOfMealCalories: restOfMeal(excluding: itemID),
                                  isPushed: true, mealTime: $selectedDate) { edited in
                     apply(edited, to: itemID)
                     serving = nil
@@ -1180,6 +1198,7 @@ struct AddEntryView: View {
                                      saveDraft()
                                  },
                                  impactBase: impactBase(excluding: itemID),
+                                 restOfMealCalories: restOfMeal(excluding: itemID),
                                  isPushed: true, mealTime: $selectedDate) { edited in
                     apply(edited, to: itemID)
                     // Закрываем сами: экран показан из этого состояния, убрать его надо
@@ -1188,6 +1207,11 @@ struct AddEntryView: View {
                 }
             }
         }
+    }
+
+    /// Калории остального приёма — чтобы кнопка на экране веса называла весь приём.
+    private func restOfMeal(excluding itemID: UUID) -> Int {
+        draftItems.filter { $0.id != itemID }.reduce(0) { $0 + $1.calories }
     }
 
     /// Новый вес — в ту же позицию.

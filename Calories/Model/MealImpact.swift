@@ -60,6 +60,23 @@ nonisolated struct MealImpact: Equatable, Sendable {
 
     var isOver: Bool { remainingAfter < 0 }
 
+    /// Что станет с нормой после этого приёма — этим говорит цвет кнопки сохранения.
+    enum DayState: Equatable, Sendable {
+        /// Ещё есть запас.
+        case room
+        /// Норма закрыта: от 95 до 105 процентов, как в совете дня.
+        case closed
+        /// Сверх нормы.
+        case over
+    }
+
+    var dayState: DayState {
+        guard day.goal > 0 else { return .room }
+        let percent = Double(eatenAfter) / Double(day.goal) * 100
+        if percent > 105 { return .over }
+        return percent >= 95 ? .closed : .room
+    }
+
     var macrosAfter: Macros { day.macros + draftMacros + thisMacros }
 
     /// Белка будет съедено, граммов.

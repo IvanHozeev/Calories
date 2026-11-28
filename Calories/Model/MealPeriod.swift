@@ -30,6 +30,22 @@ enum MealPeriod: String, CaseIterable {
         }
     }
 
+    /// Подпись кнопки, записывающей приём: «Сохранить обед».
+    ///
+    /// Отдельной строкой на каждый приём, а не подстановкой: в части языков после
+    /// «сохранить» нужен свой падеж и род.
+    var saveTitle: String {
+        switch self {
+        case .breakfast:       return String(localized: "Сохранить завтрак")
+        case .secondBreakfast: return String(localized: "Сохранить второй завтрак")
+        case .lunch:           return String(localized: "Сохранить обед")
+        case .afternoonSnack:  return String(localized: "Сохранить полдник")
+        case .dinner:          return String(localized: "Сохранить ужин")
+        case .secondDinner:    return String(localized: "Сохранить второй ужин")
+        case .nightSnack:      return String(localized: "Сохранить перекус")
+        }
+    }
+
     /// Диапазон часов приёма. Ночной перекус переходит через полночь,
     /// поэтому его границы проверяются отдельно.
     var hours: Range<Int> {

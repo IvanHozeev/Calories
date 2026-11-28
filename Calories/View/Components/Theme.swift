@@ -234,13 +234,16 @@ extension View {
 /// самой читаемой вещью на экране. Поэтому она берёт не акцент, а
 /// `Palette.brand` с подписью `Palette.onBrand`.
 struct MainActionButtonStyle: ButtonStyle {
+    /// Заливка. Меняют только там, где цвет что-то сообщает.
+    var fill: Color = Palette.brand
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.app(.subheadline, weight: .semibold))
             .foregroundStyle(Palette.onBrand)
             .padding(.horizontal, 18)
             .frame(minHeight: 48)
-            .background(Palette.brand, in: Capsule())
+            .background(fill, in: Capsule())
             .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Capsule())
     }

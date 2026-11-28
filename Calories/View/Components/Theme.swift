@@ -282,6 +282,23 @@ struct SecondaryActionButtonStyle: ButtonStyle {
     }
 }
 
+/// Вторая кнопка, которой тоже есть что сообщить: заливка и подпись цветом, но тихо —
+/// главная рядом залита им целиком.
+struct TintedActionButtonStyle: ButtonStyle {
+    let color: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.app(.subheadline, weight: .semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 18)
+            .frame(minHeight: 48)
+            .background(color.opacity(0.16), in: Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(Capsule())
+    }
+}
+
 extension ButtonStyle where Self == MainActionButtonStyle {
     static var mainAction: MainActionButtonStyle { MainActionButtonStyle() }
 }

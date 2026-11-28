@@ -40,6 +40,13 @@ struct FoodQuantityView: View {
     /// Калории остальных позиций приёма — для подписи «Сохранить обед».
     private let restOfMealCalories: Int
 
+    /// Что станет с нормой, если взять эту порцию, — этим говорят кнопки. Вне приёма
+    /// пищи и для прошлых дней — обычный вид.
+    private var dayState: MealImpact.DayState {
+        guard mealTime != nil, let impactBase else { return .room }
+        return MealImpact(base: impactBase, thisCalories: calories, thisMacros: macros).dayState
+    }
+
     init(food: FoodItem, grams initialGrams: Double? = nil, addTitle: LocalizedStringKey = "В приём пищи",
          onSave: (() -> Void)? = nil, onAddAndSave: ((MealItem) -> Void)? = nil,
          impactBase: MealImpact.Base? = nil, restOfMealCalories: Int = 0,
@@ -283,10 +290,9 @@ struct FoodQuantityView: View {
                     onAdd(mealItem)
                     if !isPushed { dismiss() }
                 } label: {
-                    Text(addTitle)
-                        .frame(maxWidth: .infinity)
+                    MainMealLabel(title: addTitle, calories: mealTime == nil ? nil : calories)
                 }
-                .buttonStyle(.mainAction)
+                .buttonStyle(MainActionButtonStyle(fill: dayState.buttonColor))
                 .accessibilityIdentifier("addToMeal")
             }
             .padding(.horizontal, 16)
@@ -424,11 +430,33 @@ private struct QuickAmounts: View {
     }
 }
 
+/// Подпись главной кнопки: что она делает, а из приёма пищи — ещё и сколько калорий
+/// в этой позиции. Цвет кнопки говорит, что станет с нормой.
+private struct MainMealLabel: View {
+    let title: LocalizedStringKey
+    /// nil — экран открыт не из приёма пищи, и говорить о калориях незачем.
+    let calories: Int?
+
+    var body: some View {
+        Group {
+            if let calories {
+                Text("\(Text(title))\(Text(verbatim: " · \(calories) \(String(localized: "ккал"))"))")
+            } else {
+                Text(title)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .frame(maxWidth: .infinity)
+    }
+}
+
 /// «Сохранить» слева от главной кнопки: записать всё сразу.
 ///
 /// Из приёма пищи говорит, что именно запишется — приём по времени и его калории, — и
-/// цветом, что станет с нормой. Пока запас есть, остаётся тихой серой: главная кнопка
-/// рядом чёрная, и две громкие спорили бы. Вне приёма — просто «Сохранить».
+/// цветом, что станет с нормой. Всегда тише главной: пока запас есть, серая, а дальше
+/// лишь подкрашена тем же цветом, которым главная залита. Две залитые кнопки спорили бы.
+/// Вне приёма — просто «Сохранить».
 private struct SaveMealButton: View {
     let mealTime: Date?
     let calories: Int
@@ -456,7 +484,7 @@ private struct SaveMealButton: View {
         if state == .room {
             button.buttonStyle(.secondaryAction)
         } else {
-            button.buttonStyle(MainActionButtonStyle(fill: state.buttonColor))
+            button.buttonStyle(TintedActionButtonStyle(color: state.buttonColor))
         }
     }
 }
@@ -483,6 +511,12 @@ struct DishQuantityView: View {
 
     private let mealTime: Binding<Date>?
     private let restOfMealCalories: Int
+
+    /// Как у продукта: что станет с нормой.
+    private var dayState: MealImpact.DayState {
+        guard mealTime != nil, let impactBase else { return .room }
+        return MealImpact(base: impactBase, thisCalories: calories, thisMacros: macros).dayState
+    }
 
     /// - Parameter grams: вес, с которым открыть, — у позиции, уже лежащей в приёме.
     init(dish: Dish, grams initialGrams: Double? = nil, addTitle: LocalizedStringKey = "В приём пищи",
@@ -641,10 +675,9 @@ struct DishQuantityView: View {
                     onAdd(MealItem(name: dish.name, calories: calories, macros: macros, grams: grams))
                     if !isPushed { dismiss() }
                 } label: {
-                    Text(addTitle)
-                        .frame(maxWidth: .infinity)
+                    MainMealLabel(title: addTitle, calories: mealTime == nil ? nil : calories)
                 }
-                .buttonStyle(.mainAction)
+                .buttonStyle(MainActionButtonStyle(fill: dayState.buttonColor))
                 .accessibilityIdentifier("addToMeal")
             }
             .padding(.horizontal, 16)

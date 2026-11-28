@@ -85,8 +85,9 @@ struct PaywallView: View {
         ScrollView {
             VStack(spacing: 24) {
                 header
-                features
 
+                // Тарифы — сразу под шапкой, выше списка выгод: так решил владелец.
+                // Под выгодами до них приходилось доскроллить, а выбирают именно их.
                 if purchases.isPremium {
                     activeState
                 } else if unlockedByBundle {
@@ -98,6 +99,8 @@ struct PaywallView: View {
                 } else {
                     offers
                 }
+
+                features
             }
             .padding(.bottom, 16)
         }

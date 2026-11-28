@@ -36,6 +36,10 @@ func settingLabel<Content: View>(systemImage: String,
 func settingLabel(_ title: LocalizedStringKey, glyph: String) -> some View {
     Label {
         Text(title).foregroundStyle(Color.primary)
+            // Разделитель — от подписи, как у соседних строк. Строка с пикером без
+            // этого вела его от самого значка, и один разделитель в списке был
+            // длиннее остальных.
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     } icon: {
         SettingGlyph(glyph: glyph)
     }

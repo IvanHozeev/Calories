@@ -363,7 +363,11 @@ private struct CalculationBasisSheet: View {
             // рассчитан на длинный экран, а в листе на два пункта он читался
             // как пустая строка между заголовком и переключателем.
             .contentMargins(.top, 8, for: .scrollContent)
-            .screenTitle(String(localized: "Как считаем"))
+            // Слева, вровень с текстом строк: кнопки «назад» в листе нет, и средний
+            // слот прижимал название к самому скруглению.
+            // `trailingButtons: 2` при одной галочке — запас: шире этого название
+            // выталкивает её в «ещё» и пропадает само.
+            .topBarTitle(String(localized: "Как считаем"), backButton: false, trailingButtons: 2)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     CheckmarkButton { dismiss() }

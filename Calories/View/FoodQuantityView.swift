@@ -218,18 +218,10 @@ struct FoodQuantityView: View {
         )
         // Клавиатура сразу: на этот экран приходят ровно за одним — сказать,
         // сколько съел. Ждать ещё одного тапа по полю незачем.
-        //
-        // Через `task` с задержкой: фокус, поставленный до конца перехода,
-        // система гасит вместе с анимацией push, и клавиатура не появляется.
-        // Задержка нужна, иначе клавиатура выезжает одновременно с переходом
-        // и экран подлагивает.
-        .task {
-            // Из приёма пищи — после того как переход закончился: клавиатура
-            // выезжает снизу, а не въезжает сбоку вместе с экраном.
-            try? await Task.sleep(for: .milliseconds(mealTime == nil ? 250 : 450))
+        .modifier(EntryFocus(isPushed: isPushed) {
             // Штуки выбирают степпером, поля с клавиатурой нет.
             if !food.isPerUnit { gramsFocused = true }
-        }
+        })
         .navigationTitle(food.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
@@ -638,17 +630,8 @@ struct DishQuantityView: View {
                 if drag.translation.height > 40 { gramsFocused = false }
             }
         )
-        // Клавиатура сразу: на этот экран приходят ровно за одним — сказать,
-        // сколько съел. Ждать ещё одного тапа по полю незачем.
-        //
-        // Через `task` с задержкой: фокус, поставленный до конца перехода,
-        // система гасит вместе с анимацией push, и клавиатура не появляется.
-        // Задержка нужна, иначе клавиатура выезжает одновременно с переходом
-        // и экран подлагивает.
-        .task {
-            try? await Task.sleep(for: .milliseconds(mealTime == nil ? 250 : 450))
-            gramsFocused = true
-        }
+        // Клавиатура сразу — как на экране порции продукта.
+        .modifier(EntryFocus(isPushed: isPushed) { gramsFocused = true })
         .navigationTitle(dish.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)

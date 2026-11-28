@@ -29,14 +29,6 @@ struct AddEntryView: View {
     /// не дожидаясь первой буквы: человек начал искать продукт, и всё остальное
     /// на экране ему сейчас мешает.
     @State private var searchFocused = false
-    /// Раскрыта ли строка поиска. Отдельно от `searchFocused`: то читает состояние
-    /// у системы, а этим мы им управляем — возвращаем курсор после добавления.
-    @State private var searchPresented = false
-    /// Стоял ли курсор в поиске, когда открыли экран веса: тогда, вернувшись, ставим
-    /// его обратно, и клавиатура не уходит.
-    @State private var searchWasFocused = false
-    /// Курсор в строке поиска: им его и возвращаем, не закрывая сам поиск.
-    @FocusState private var searchFieldFocused: Bool
     /// Счётчик запросов «прокрутить наверх». Прокрутка живёт внутри
     /// `ScrollViewReader`, а решение о ней принимается снаружи — счётчик их
     /// связывает. Именно счётчик, а не флаг: два добавления подряд должны
@@ -675,9 +667,7 @@ struct AddEntryView: View {
             // вниз, к большому пальцу, — туда, где к ней и возвращаются после
             // каждого добавленного продукта.
             .searchable(text: Binding(get: { searchText }, set: { setQuery($0) }),
-                        isPresented: $searchPresented,
                         prompt: "Поиск еды")
-            .searchFocused($searchFieldFocused)
             // Шапку при поиске не прятать. По умолчанию система убирает её на
             // время поиска — вместе с названием «Приём пищи», временем и
             // крестиком, — и над составом оставалась пустая полоса, а экран
@@ -706,19 +696,6 @@ struct AddEntryView: View {
             .safeAreaBar(edge: .bottom) { draftBar }
             .navigationDestination(item: $serving) { target in
                 servingScreen(target)
-            }
-            // Вернулись с экрана веса — курсор обратно в поиск тем же кадром.
-            // Уходили на экран веса из поиска — клавиатура возвращается, когда
-            // экран уже уехал: поднятая раньше, она въезжала бы вместе с ним сбоку.
-            .onChange(of: serving) { old, new in
-                guard old != nil, new == nil, searchWasFocused else { return }
-                searchWasFocused = false
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(450))
-                    guard serving == nil else { return }
-                    searchPresented = true
-                    searchFieldFocused = true
-                }
             }
             .sheet(isPresented: $showingScanner) {
                 BarcodeScannerSheet(store: store) { item in
@@ -976,7 +953,7 @@ struct AddEntryView: View {
                     .contentShape(Rectangle())
                     .onTapGesture {
                         guard item.grams != nil || item.pieces != nil else { return }
-                        openEditor(item.id)
+                        serving = ServingTarget(itemID: item.id)
                     }
                     .swipeActions(edge: .trailing) {
                         Button(role: .destructive) {
@@ -1205,7 +1182,7 @@ struct AddEntryView: View {
                                  restOfMealCalories: restOfMeal(excluding: itemID),
                                  isPushed: true, mealTime: $selectedDate) { edited in
                     apply(edited, to: itemID)
-                    closeEditor()
+                    serving = nil
                 }
             } else if let amount = item.pieces.map({ $0 * 100 }) ?? item.grams, amount > 0 {
                 FoodQuantityView(food: per100g(item, grams: amount, perUnit: item.pieces != nil), grams: amount,
@@ -1221,33 +1198,10 @@ struct AddEntryView: View {
                     apply(edited, to: itemID)
                     // Закрываем сами: экран показан из этого состояния, убрать его надо
                     // тем же, чем открыли.
-                    closeEditor()
+                    serving = nil
                 }
             }
         }
-    }
-
-    /// Экран веса открывается и закрывается без перехода.
-    ///
-    /// С переходом клавиатура поиска уезжала, экран въезжал сбоку, и цифровая клавиатура
-    /// поднималась снизу через секунду; назад — то же самое. Без анимации клавиатура
-    /// остаётся на месте и только меняется с буквенной на цифровую и обратно.
-    private func openEditor(_ itemID: UUID) {
-        searchWasFocused = searchFocused
-        dropKeyboard()
-        serving = ServingTarget(itemID: itemID)
-    }
-
-    private func closeEditor() {
-        dropKeyboard()
-        serving = nil
-    }
-
-    /// Клавиатуру убираем до перехода: переход уводил бы её вбок вместе с экраном.
-    private func dropKeyboard() {
-        searchFieldFocused = false
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
-                                        to: nil, from: nil, for: nil)
     }
 
     /// Калории остального приёма — чтобы кнопка на экране веса называла весь приём.

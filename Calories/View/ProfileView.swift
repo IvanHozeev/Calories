@@ -79,12 +79,11 @@ struct ProfileView: View {
     /// заголовок давно уехал за кромку; по составу — не считается текущей
     /// та, которой на экране нет.
     private var sectionOrder: [String] {
-        var order: [String] = [String(localized: "Подписка")]
-        if showsGoalRow { order.append(String(localized: "Расчёт")) }
+        var order: [String] = [String(localized: "Подписка"), String(localized: "О себе"),
+                               String(localized: "Тело")]
+        if showsEnergySection { order.append(String(localized: "Энергия")) }
         if store.plan == nil, !store.isPremium { order.append(String(localized: "Цель")) }
-        order.append(String(localized: "Параметры тела"))
         order.append(String(localized: "Питание"))
-        if !usesFact { order.append(String(localized: "Активность")) }
         return order
     }
 
@@ -115,52 +114,23 @@ struct ProfileView: View {
                     .tracksSectionHead(String(localized: "Подписка"))
             }
 
-            // Норма — под ней, когда она отличается от расхода. Сам расход стоит
-            // в параметрах тела, из которых он считается.
-            calculationSection
+            // Сначала человек, потом то, что из него следует: тело, энергия,
+            // еда. Пол, рост и возраст вводят один раз, но человек первичнее —
+            // так решил владелец.
+            aboutSection
+            bodySection
+            energySection
 
             // Выбор цели — только без премиума. С премиумом режим задаётся
             // планом: вне плана идёт поддержание, и множитель из профиля
             // означал бы вечный дефицит по настройке, о которой забыли.
             GoalSection(store: store, goal: $draft.goal)
-            
-            bodyParametersSection
 
-            // Питание сразу перед нормами белка и жира: расписание приёмов и
-            // эти нормы — про одно и то же, про еду. Параметры тела идут
-            // раньше, потому что из них считаются и те и другие.
-            //
-            // Приёмы пищи при этом в профиле, а не в настройках приложения: это
-            // про режим человека, как подъём и отбой, а не про то, как
-            // приложение выглядит и куда кладёт копии.
+            // Расписание приёмов и нормы белка и жира — про одно и то же, про
+            // еду. Приёмы пищи в профиле, а не в настройках приложения: это про
+            // режим человека, а не про то, как приложение выглядит.
             NutritionSection(store: store, draft: $draft, openPicker: $openPicker,
                              measurement: measurement)
-
-            // Пока норма идёт от факта, множитель активности ни на что не
-            // влияет: расход измерен, а не угадан. Тогда выбор уезжает в лист
-            // «Как считаем» — вместе с переключателем, который его включает.
-            // Иначе — одной строкой с выбранным уровнем, а пять вариантов на
-            // своём экране.
-            if !usesFact {
-                Section {
-                    NavigationLink {
-                        ActivityLevelScreen(draft: $draft, usesFact: usesFact)
-                    } label: {
-                        settingLabel(systemImage: "figure.run") {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(verbatim: draft.activityLevel.title)
-                                Text(verbatim: draft.activityLevel.subtitle)
-                                    .font(.app(.caption))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .accessibilityIdentifier("openActivityLevel")
-                } header: {
-                    Text("Активность")
-                        .tracksSectionHead(String(localized: "Активность"))
-                }
-            }
         }
         .sheet(isPresented: $showingBasis) {
             CalculationBasisSheet(store: store, activityLevel: $draft.activityLevel,
@@ -426,31 +396,65 @@ private extension ProfileView {
         return abs(Double(store.dailyGoal) - expenditure) >= 5
     }
 
-    /// Расчёт: сколько есть. Расход ушёл в параметры тела, и секция остаётся,
-    /// только когда норма от него отличается.
+    /// Есть ли что показать в блоке энергии.
+    private var showsEnergySection: Bool { expenditure != nil || showsGoalRow || !usesFact }
+
+    /// Энергия одним блоком: сколько тратишь, сколько есть и чем это считано.
+    /// Раньше расход стоял последней строкой параметров тела, норма — отдельной
+    /// секцией выше, а активность — третьей в самом низу.
     @ViewBuilder
-    var calculationSection: some View {
-        if showsGoalRow {
+    var energySection: some View {
+        if showsEnergySection {
             Section {
-                valueRow("Норма", systemImage: "fork.knife",
-                         value: store.dailyGoal.formatted(), unit: "ккал",
-                         color: ProgressRing.kcalColors[0], onInfo: nil)
-                    // Своё число — только без плана: с планом норму ведёт он.
-                    .tappableRow {
-                        guard store.plan == nil else { return }
-                        goalText = String(store.dailyGoal)
-                        showingGoalEditor = true
+                if let expenditure {
+                    valueRow("Расход", systemImage: "flame",
+                             value: Int(expenditure.rounded()).formatted(), unit: "ккал",
+                             detail: usesFact ? "по факту" : "по формуле",
+                             color: .primary,
+                             onInfo: { showingBasis = true })
+                        .accessibilityIdentifier("adaptiveTDEE")
+                }
+                // Норма — только когда она отличается от расхода.
+                if showsGoalRow {
+                    valueRow("Норма", systemImage: "fork.knife",
+                             value: store.dailyGoal.formatted(), unit: "ккал",
+                             color: ProgressRing.kcalColors[0], onInfo: nil)
+                        // Своё число — только без плана: с планом норму ведёт он.
+                        .tappableRow {
+                            guard store.plan == nil else { return }
+                            goalText = String(store.dailyGoal)
+                            showingGoalEditor = true
+                        }
+                        .accessibilityIdentifier("calorieTargetRow")
+                }
+                // Пока норма идёт от факта, множитель активности ни на что не
+                // влияет: расход измерен, а не угадан. Тогда выбор уезжает в лист
+                // «Как считаем» — вместе с переключателем, который его включает.
+                if !usesFact {
+                    NavigationLink {
+                        ActivityLevelScreen(draft: $draft, usesFact: usesFact)
+                    } label: {
+                        settingLabel(systemImage: "figure.run") {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(verbatim: draft.activityLevel.title)
+                                Text(verbatim: draft.activityLevel.subtitle)
+                                    .font(.app(.caption))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                     }
-                    .accessibilityIdentifier("calorieTargetRow")
+                    .accessibilityIdentifier("openActivityLevel")
+                }
             } header: {
-                Text("Расчёт")
-                    .tracksSectionHead(String(localized: "Расчёт"))
+                Text("Энергия")
+                    .tracksSectionHead(String(localized: "Энергия"))
             }
         }
     }
 
+    /// Кто человек: из этого считается формула расхода.
     @ViewBuilder
-    var bodyParametersSection: some View {
+    var aboutSection: some View {
     Section {
         // Знак — слева, в колонке значков, и он меняется вместе с выбором:
         // тот же знак, что человек видел в онбординге, стоит там же, где у
@@ -526,6 +530,16 @@ private extension ProfileView {
                 .frame(height: 160)
                 .accessibilityIdentifier("profileBirthDate")
         }
+    } header: {
+        Text("О себе")
+            .tracksSectionHead(String(localized: "О себе"))
+    }
+    }
+
+    /// То, что меняется: вес, состав тела, замеры.
+    @ViewBuilder
+    var bodySection: some View {
+    Section {
         // Вес, жир и сухая масса — строками здесь, а не отдельной карточкой с
         // графиком: графиков в приложении и так хватает, а это такие же
         // параметры тела, как рост. Вес ведёт на экран взвешиваний, жир и
@@ -586,23 +600,12 @@ private extension ProfileView {
         }
         .accessibilityIdentifier("openMeasurementsRow")
 
-        // Расход — последней строкой параметров: он считается из них, и «i»
-        // объясняет как.
-        if let expenditure {
-            valueRow("Расход", systemImage: "flame",
-                     value: Int(expenditure.rounded()).formatted(), unit: "ккал",
-                     detail: usesFact ? "по факту" : "по формуле",
-                     color: .primary,
-                     onInfo: { showingBasis = true })
-                .accessibilityIdentifier("adaptiveTDEE")
-        }
-
     } header: {
         // Заголовок отдельным блоком, а не строкой в `Section("…")`: так к
         // нему можно привесить слежение, по которому имя секции переезжает
         // в шапку при прокрутке.
-        Text("Параметры тела")
-            .tracksSectionHead(String(localized: "Параметры тела"))
+        Text("Тело")
+            .tracksSectionHead(String(localized: "Тело"))
     }
     }
 

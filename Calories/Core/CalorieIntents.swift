@@ -26,6 +26,10 @@ struct LogCaloriesIntent: AppIntent {
             return .result(dialog: "Калории должны быть больше нуля.")
         }
         store.add(name: String(localized: "Приём пищи"), calories: calories)
+        // В режиме остаток не считается, и называть его нечего.
+        if store.isCruising {
+            return .result(dialog: "Записал \(calories) ккал.")
+        }
         let left = store.remaining
         return .result(dialog: left > 0
                        ? "Записал \(calories) ккал. Осталось \(left)."
@@ -43,6 +47,9 @@ struct RemainingCaloriesIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let store = SharedStore.shared.store else {
             return .result(dialog: "Не удалось открыть дневник.")
+        }
+        if store.isCruising {
+            return .result(dialog: "Идёт интуитивное питание, калории не считаются.")
         }
         let left = store.remaining
         return .result(dialog: left > 0

@@ -15,6 +15,13 @@ extension CalorieStore {
     /// Вызывается из `rebuildCaches()` при каждом пересчёте и из `rebuildTimings()`
     /// для замеров производительности.
     func publishToWidget(_ calendar: Calendar) {
+        // Во время круиз-контроля дня калорий нет: пустой дневник виджет и
+        // сосед прочли бы как голодный день.
+        if publishCruise() {
+            groupDefaults?.set(hasPurchasedPremium, forKey: "shared_is_premium")
+            return
+        }
+        groupDefaults?.removeObject(forKey: CruiseSnapshot.key)
         // День, к которому относятся числа: после полуночи виджет не должен
         // показывать вчерашнее съеденное, пока приложение не открыли.
         groupDefaults?.set(calendar.startOfDay(for: Date()), forKey: "widget_day")
@@ -35,6 +42,28 @@ extension CalorieStore {
         publishShared()
         publishMealsToWidget()
         publishLastMeal()
+    }
+
+    /// Вес в коридоре — виджетам вместо калорий. false — режим не идёт.
+    private func publishCruise() -> Bool {
+        guard let summary = cruiseSummary else { return false }
+        let calendar = Calendar.current
+        let now = Date()
+        let daily = cruiseDailyWeights
+        let snapshot = CruiseSnapshot(
+            shownKg: summary.shownKg,
+            anchorKg: summary.anchorKg,
+            corridorKg: CruiseRules.corridorKg,
+            since: summary.since,
+            staleFrom: CruiseRules.silenceStart(daily, on: now, since: summary.since, calendar: calendar)
+                ?? CruiseRules.silenceForecast(daily, from: now, calendar: calendar),
+            imperial: defaults.bool(forKey: "use_imperial"))
+        groupDefaults?.set(try? JSONEncoder().encode(snapshot), forKey: CruiseSnapshot.key)
+        for key in ["shared_balance_today", "widget_goal_today", "last_meal_at",
+                    "last_meal_calories", "widget_meals"] {
+            groupDefaults?.removeObject(forKey: key)
+        }
+        return true
     }
 
     /// То, что о дне и подписке должны знать соседние приложения.
@@ -88,7 +117,7 @@ extension CalorieStore {
     /// потому что их никто не считал.
     func publishMealsToWidget() {
         let schedule = MealScheduleSettings.shared
-        guard schedule.isEnabled else {
+        guard schedule.isEnabled, !isCruising else {
             groupDefaults?.removeObject(forKey: "widget_meals")
             return
         }

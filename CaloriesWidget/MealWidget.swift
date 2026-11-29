@@ -42,6 +42,8 @@ struct MealEntry: TimelineEntry {
     let next: MealSlotSnapshot?
     /// Расписание вообще включено: без него и показывать нечего.
     var hasSchedule: Bool = true
+    /// Идёт круиз-контроль: приёмы не считаются.
+    var isCruising: Bool = false
 
     /// Что показывать: идущий приём важнее будущего — в его окне и едят.
     var shown: MealSlotSnapshot? { current ?? next }
@@ -127,7 +129,8 @@ struct MealProvider: TimelineProvider {
         return MealEntry(date: date,
                          current: isCurrent ? shown : nil,
                          next: isCurrent ? nil : shown,
-                         hasSchedule: !all.isEmpty)
+                         hasSchedule: !all.isEmpty,
+                         isCruising: CruiseSnapshot.read(UserDefaults(suiteName: appGroup)) != nil)
     }
 
     private func loadSlots() -> [MealSlotSnapshot] { MealFeed.slots() }
@@ -153,6 +156,16 @@ struct MealWidgetView: View {
     }
 
     var body: some View {
+        if entry.isCruising {
+            Label("Интуитивное питание", systemImage: "scalemass")
+                .containerBackground(.clear, for: .widget)
+        } else {
+            meal
+        }
+    }
+
+    @ViewBuilder
+    private var meal: some View {
         switch family {
         case .accessoryInline:
             // Одна строка и один значок — больше система здесь не покажет.
@@ -265,6 +278,9 @@ struct MealControlValueProvider: ControlValueProvider {
     var previewValue: String { String(localized: "Приём пищи") }
 
     func currentValue() async throws -> String {
+        if CruiseSnapshot.read(UserDefaults(suiteName: appGroup)) != nil {
+            return String(localized: "Интуитивное питание")
+        }
         guard let slot = MealFeed.shown(at: Date(), in: MealFeed.slots()) else {
             return String(localized: "Приём пищи")
         }

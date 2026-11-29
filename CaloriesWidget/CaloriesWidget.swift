@@ -37,6 +37,8 @@ struct CaloriesEntry: TimelineEntry {
     let proteinTarget: Double
     let fatTarget: Double
     let carbsTarget: Double
+    /// Не nil — идёт круиз-контроль, и вместо калорий показываем вес.
+    var cruise: CruiseSnapshot? = nil
 
     var progress: Double {
         guard goal > 0 else { return 0 }
@@ -80,7 +82,8 @@ struct CaloriesProvider: TimelineProvider {
             carbs: current ? defaults?.double(forKey: "widget_carbs") ?? 0 : 0,
             proteinTarget: defaults?.double(forKey: "widget_protein_target") ?? 0,
             fatTarget: defaults?.double(forKey: "widget_fat_target") ?? 0,
-            carbsTarget: defaults?.double(forKey: "widget_carbs_target") ?? 0
+            carbsTarget: defaults?.double(forKey: "widget_carbs_target") ?? 0,
+            cruise: CruiseSnapshot.read(defaults)
         )
     }
 }
@@ -95,12 +98,16 @@ struct CaloriesWidgetEntryView: View {
     @Environment(\.widgetFamily) var family
 
     var body: some View {
-        switch family {
-        case .systemMedium: mediumView
-        case .accessoryCircular: circularView
-        case .accessoryRectangular: rectangularView
-        case .accessoryInline: inlineView
-        default: smallView
+        if let cruise = entry.cruise {
+            CruiseWidgetView(snapshot: cruise, date: entry.date)
+        } else {
+            switch family {
+            case .systemMedium: mediumView
+            case .accessoryCircular: circularView
+            case .accessoryRectangular: rectangularView
+            case .accessoryInline: inlineView
+            default: smallView
+            }
         }
     }
 
@@ -574,6 +581,7 @@ struct MacrosEntry: TimelineEntry {
     /// виджета. Ноль у съеденного — «неизвестно», а не «не ел».
     var fiber: Double = 0
     var fiberTarget: Double = 0
+    var cruise: CruiseSnapshot? = nil
 }
 
 struct MacrosProvider: TimelineProvider {
@@ -603,7 +611,8 @@ struct MacrosProvider: TimelineProvider {
             fatTarget: defaults?.double(forKey: "widget_fat_target") ?? 0,
             carbsTarget: defaults?.double(forKey: "widget_carbs_target") ?? 0,
             fiber: current ? defaults?.double(forKey: "widget_fiber") ?? 0 : 0,
-            fiberTarget: defaults?.double(forKey: "widget_fiber_target") ?? 0
+            fiberTarget: defaults?.double(forKey: "widget_fiber_target") ?? 0,
+            cruise: CruiseSnapshot.read(defaults)
         )
     }
 }
@@ -642,12 +651,16 @@ struct MacrosWidgetEntryView: View {
     }
 
     var body: some View {
-        switch family {
-        case .systemSmall: smallView
-        case .accessoryCircular: circularView
-        case .accessoryRectangular: rectangularView
-        case .accessoryInline: inlineView
-        default: homeView
+        if let cruise = entry.cruise {
+            CruiseWidgetView(snapshot: cruise, date: entry.date)
+        } else {
+            switch family {
+            case .systemSmall: smallView
+            case .accessoryCircular: circularView
+            case .accessoryRectangular: rectangularView
+            case .accessoryInline: inlineView
+            default: homeView
+            }
         }
     }
 

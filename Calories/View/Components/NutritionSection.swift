@@ -9,6 +9,8 @@ struct NutritionSection: View {
     @Binding var draft: ProfileDraft
     @Binding var openPicker: ProfilePicker?
     let measurement: BodyMeasurement?
+    /// Строка круиз-контроля без подписки ведёт на пэйвол профиля.
+    let onPaywall: () -> Void
 
     var body: some View {
         Section {
@@ -51,6 +53,11 @@ struct NutritionSection: View {
                 settingLabel("Приёмы пищи", systemImage: "clock")
             }
             .accessibilityIdentifier("openMealSchedule")
+
+            // Круиз-контроль — тоже про то, как человек ест. Выше кашрута, а не
+            // в конце секции: подвал секции объясняет посты, и строка между
+            // тумблером и его объяснением читалась бы его частью.
+            CruiseRow(store: store, onPaywall: onPaywall)
 
             // Кашрут здесь же, по той же причине, что и расписание: это про то,
             // как человек ест, а не про то, как приложение выглядит. Своим

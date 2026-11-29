@@ -130,7 +130,8 @@ struct ProfileView: View {
             // еду. Приёмы пищи в профиле, а не в настройках приложения: это про
             // режим человека, а не про то, как приложение выглядит.
             NutritionSection(store: store, draft: $draft, openPicker: $openPicker,
-                             measurement: measurement)
+                             measurement: measurement,
+                             onPaywall: { showingPaywall = true })
         }
         .sheet(isPresented: $showingBasis) {
             CalculationBasisSheet(store: store, activityLevel: $draft.activityLevel,

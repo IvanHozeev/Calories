@@ -164,6 +164,20 @@ extension CalorieStore {
         return Array(CruiseRules.window(cruiseDailyWeights, on: Date(), calendar: calendar).reversed())
     }
 
+    /// Медиана за две недели — когда взвешиваний хватает, чтобы ей верить.
+    var cruiseWindowMedian: Double? {
+        let window = CruiseRules.window(cruiseDailyWeights, on: Date(), calendar: .current)
+        guard window.count >= CruiseRules.minimumDays else { return nil }
+        return CruiseRules.median(window)
+    }
+
+    /// От какого веса пойдёт коридор: идущая опора, прежняя для этого
+    /// поддержания или медиана окна.
+    var cruisePlannedAnchor: Double? {
+        let current = isCruising ? cruise.anchor : validAnchor(on: Date())
+        return current?.weightKg ?? cruiseWindowMedian
+    }
+
     // MARK: - Опора
 
     /// Вес по дням в том виде, в каком его читают правила режима.

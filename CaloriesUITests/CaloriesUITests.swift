@@ -682,6 +682,40 @@ final class CaloriesUITests: XCTestCase {
         XCTAssertTrue(ring.waitForExistence(timeout: 10), "Кольцо калорий не вернулось")
     }
 
+    /// Без четырёх взвешиваний режим не включить: переключатель серый, а в
+    /// описании нет кнопки включения.
+    @MainActor
+    func testCruiseNeedsWeighIns() {
+        let app = launchApp(premium: true, extraArguments: ["-ui_test_seed_cruise", "few"])
+        app.tabBars.buttons["Profile"].tap()
+        let toggle = app.switches["cruiseToggle"]
+        scrollIntoReach(toggle, in: app)
+        XCTAssertTrue(toggle.exists, "В профиле нет переключателя режима")
+        XCTAssertFalse(toggle.isEnabled, "Режим можно включить без взвешиваний")
+
+        app.buttons["cruiseInfo"].tap()
+        XCTAssertTrue(app.buttons["cruiseSheetClose"].waitForExistence(timeout: 5),
+                      "Описание режима не открылось")
+        XCTAssertFalse(app.buttons["cruiseEnable"].exists)
+    }
+
+    /// Выключение из профиля возвращает обычный «Сегодня».
+    @MainActor
+    func testCruiseTurnsOffFromProfile() {
+        let app = launchApp(premium: true, extraArguments: ["-ui_test_seed_cruise", "YES"])
+        XCTAssertTrue(app.buttons["cruiseWeigh"].waitForExistence(timeout: 10), "Режим не включён")
+        app.tabBars.buttons["Profile"].tap()
+        let toggle = app.switches["cruiseToggle"]
+        scrollIntoReach(toggle, in: app)
+        XCTAssertEqual(toggle.value as? String, "1", "Переключатель не показывает режим")
+        toggle.tap()
+        XCTAssertEqual(toggle.value as? String, "0", "Переключатель не выключился")
+
+        app.tabBars.buttons["Today"].tap()
+        let ring = app.descendants(matching: .any).matching(identifier: "addFromRing").firstMatch
+        XCTAssertTrue(ring.waitForExistence(timeout: 10), "Кольцо калорий не вернулось")
+    }
+
     /// Вкладка «Рацион» открывает экран всей еды: свои блюда, свои продукты
     /// и база. Оттуда же свой продукт правится — категорию и состав иначе
     /// поменять было негде.

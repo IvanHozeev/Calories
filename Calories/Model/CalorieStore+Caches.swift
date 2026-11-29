@@ -9,6 +9,9 @@ extension CalorieStore {
         let calendar = Calendar.current
 
         rebuildLookups(calendar)
+        // После словарей: предохранителю нужны дни поста. И до всего
+        // остального: расчёты ниже должны знать, какие дни — дни режима.
+        judgeCruise(now: Date(), checksSubscription: false)
         rebuildToday(calendar)
         rebuildDays(calendar)
 

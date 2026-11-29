@@ -114,6 +114,8 @@ struct CaloriesBackup: Codable {
     /// Необязательный, как всё новое здесь: старые копии без него читаются, а
     /// восстановление из такой копии журнал на телефоне не трогает.
     var hints: [HintJournal.Event]? = nil
+    /// Круиз-контроль: периоды и опорный вес. Необязательный по той же причине.
+    var cruise: CruiseState? = nil
 }
 
 extension CalorieStore {
@@ -159,7 +161,8 @@ extension CalorieStore {
                 .init(date: $0.date, kind: $0.kindRaw, startedAt: $0.startedAt, endedAt: $0.endedAt)
             },
             steps: storedActivity.isEmpty ? nil : storedActivity,
-            hints: hintJournal.events.isEmpty ? nil : hintJournal.events
+            hints: hintJournal.events.isEmpty ? nil : hintJournal.events,
+            cruise: cruise
         )
     }
 

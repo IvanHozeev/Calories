@@ -85,6 +85,7 @@ final class CalorieStore {
             // покупку совершают в одном приложении, а открыться она должна
             // в обоих, пока человек ещё помнит, за что платил.
             groupDefaults?.set(hasPurchasedPremium, forKey: "shared_is_premium")
+            if !hasPurchasedPremium { evaluateCruise(checksSubscription: true) }
         }
     }
 
@@ -128,8 +129,10 @@ final class CalorieStore {
     func refreshSharedEntitlements() {
         let bundle = (groupDefaults?.bool(forKey: "shared_is_bundle") ?? false)
             || (groupDefaults?.bool(forKey: "gym_is_bundle") ?? false)
-        guard bundle != bundleUnlocked else { return }
-        bundleUnlocked = bundle
+        if bundle != bundleUnlocked { bundleUnlocked = bundle }
+        // И когда ничего не поменялось: права могли пропасть, пока приложение
+        // было закрыто, и это первый момент, когда они известны целиком.
+        evaluateCruise(checksSubscription: true)
     }
 
 
@@ -259,6 +262,14 @@ final class CalorieStore {
     @ObservationIgnored var nutrientProfilesByName: [String: NutrientProfile] = [:]
     /// Дни голодания множеством — их проверяют в каждом дне серии и банка.
     @ObservationIgnored var fastDates: Set<Date> = []
+    /// Круиз-контроль: периоды, опорный вес и непрочитанное сообщение.
+    /// Правила — в `CruiseRules`, поведение — в `CalorieStore+Cruise.swift`.
+    var cruise: CruiseState {
+        didSet {
+            guard cruise != oldValue else { return }
+            cruise.save(to: defaults)
+        }
+    }
     @ObservationIgnored var goalsByDay: [Date: Int] = [:]
     // Кэш: день, на который уже залочены все прошлые цели — повторный вызов внутри дня бесплатен
     @ObservationIgnored var goalLockedOnDay: Date? = nil
@@ -305,6 +316,7 @@ final class CalorieStore {
         self.dailyGoalSource = (defaults.string(forKey: Keys.goalSource)
                                 .flatMap(GoalSource.init(rawValue:))) ?? .plan
         self.usesAdaptiveTDEE = defaults.object(forKey: Keys.usesAdaptiveTDEE) as? Bool ?? true
+        self.cruise = CruiseState.load(from: defaults)
         self.phaseHistory = (defaults.data(forKey: Keys.phaseHistory))
             .flatMap { try? JSONDecoder().decode([PhaseRecord].self, from: $0) } ?? []
         self.profile = Self.loadProfile(from: defaults)
@@ -672,6 +684,9 @@ final class CalorieStore {
         dailyGoal = backup.dailyGoal
         if let steps = backup.steps { ActivityHistory(defaults: defaults).replace(with: steps) }
         if let hints = backup.hints { hintJournal.replace(with: hints) }
+        // Копия без режима — это «режима не было»: оставить нынешний значило бы
+        // судить восстановленные веса по чужой опоре.
+        cruise = backup.cruise ?? CruiseState()
 
         refresh()
     }

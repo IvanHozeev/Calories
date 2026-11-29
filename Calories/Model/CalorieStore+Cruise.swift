@@ -157,6 +157,13 @@ extension CalorieStore {
             since: since)
     }
 
+    /// Веса по дням за две недели, от давнего к свежему, — для графика в
+    /// сообщении о возврате.
+    var cruiseRecentWeights: [Double] {
+        let calendar = Calendar.current
+        return Array(CruiseRules.window(cruiseDailyWeights, on: Date(), calendar: calendar).reversed())
+    }
+
     // MARK: - Опора
 
     /// Вес по дням в том виде, в каком его читают правила режима.

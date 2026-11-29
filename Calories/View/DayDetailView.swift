@@ -13,6 +13,13 @@ struct DayDetailView: View {
         List {
             // Итог дня одной карточкой: кольцо, число, вердикт словом и три
             // макроса с нормой. Раньше — два числа и строка макросов без нормы.
+            if day.isCruise {
+                Section {
+                    Label("Интуитивное питание", systemImage: "scalemass")
+                        .font(.app(.headline))
+                        .accessibilityIdentifier("cruiseDay")
+                }
+            } else {
             Section {
                 DaySummaryCard(calories: day.totalCalories, goal: day.goal,
                                macros: day.totalMacros,
@@ -29,6 +36,7 @@ struct DayDetailView: View {
                     .listRowInsets(EdgeInsets())
             }
             .listSectionMargins(.horizontal, GlassListLayout.sectionMargin - GlassListLayout.room)
+            }
 
             // Пустую секцию не показываем вовсе: заголовок «Приёмы пищи»
             // с подписью «пока ничего не добавлено» под ним — два
@@ -97,6 +105,8 @@ struct DayDetailView: View {
         .safeAreaInset(edge: .bottom) {
             // Добавить в этот день — кнопкой внизу, под большим пальцем, а не
             // только плюсом в шапке: в историю заходят, чтобы дописать забытое.
+            // В день круиз-контроля дописывать нечего и незачем.
+            if !day.isCruise {
             Button {
                 showingAdd = true
             } label: {
@@ -107,6 +117,7 @@ struct DayDetailView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
             .accessibilityIdentifier("addToThisDay")
+            }
         }
         .screenTitle(day.date.formatted(.dateTime.day().month(.wide)),
                      eyebrow: day.date.formatted(.dateTime.weekday(.wide)),

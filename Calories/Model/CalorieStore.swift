@@ -160,6 +160,28 @@ final class CalorieStore {
         ])
         return (plan, weights)
     }
+
+    /// Посев для `ui_test_seed_cruise`. `edge` — одно взвешивание в 90 кг
+    /// отделяет режим от выключения, `few` — режим выключен и взвешиваний мало.
+    static func seededCruise(_ variant: String, now: Date = Date())
+        -> (state: CruiseState, weights: [WeightEntry]) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        func day(_ back: Int) -> Date { calendar.date(byAdding: .day, value: -back, to: today) ?? today }
+        let points: [(Int, Double)]
+        switch variant {
+        case "edge": points = [(20, 82.4), (9, 82.4), (8, 82.4), (6, 82.4), (4, 90), (2, 90)]
+        case "few": points = [(20, 82.4), (1, 82.4)]
+        default: points = [(20, 82.4), (9, 82.4), (6, 82.4), (3, 82.4), (1, 82.6)]
+        }
+        var state = CruiseState()
+        if variant != "few" {
+            state.anchor = .init(weightKg: 82.4, maintenanceStart: nil)
+            state.periods = [.init(start: day(14), end: nil)]
+        }
+        let weights = points.map { WeightEntry(weightKg: $0.1, date: day($0.0).addingTimeInterval(8 * 3600)) }
+        return (state, weights)
+    }
 #endif
 
     // Кэшированные производные — перестраиваются в rebuildCaches() после каждого изменения данных
@@ -266,10 +288,13 @@ final class CalorieStore {
     /// Правила — в `CruiseRules`, поведение — в `CalorieStore+Cruise.swift`.
     var cruise: CruiseState {
         didSet {
-            guard cruise != oldValue else { return }
+            guard cruise != oldValue, !keepsCruiseInMemory else { return }
             cruise.save(to: defaults)
         }
     }
+    /// Посеянный для UI-теста режим на диск не пишется: данные симулятора
+    /// переживают прогоны, и включённый режим сломал бы соседние тесты.
+    @ObservationIgnored var keepsCruiseInMemory = false
     @ObservationIgnored var goalsByDay: [Date: Int] = [:]
     // Кэш: день, на который уже залочены все прошлые цели — повторный вызов внутри дня бесплатен
     @ObservationIgnored var goalLockedOnDay: Date? = nil
@@ -425,6 +450,13 @@ final class CalorieStore {
         if UserDefaults.standard.bool(forKey: "ui_test_seed_plan") {
             let seeded = Self.seededPlan()
             plan = seeded.plan
+            weightEntries = seeded.weights
+        }
+        if let variant = UserDefaults.standard.string(forKey: "ui_test_seed_cruise") {
+            let seeded = Self.seededCruise(variant)
+            plan = nil
+            keepsCruiseInMemory = true
+            cruise = seeded.state
             weightEntries = seeded.weights
         }
 #endif

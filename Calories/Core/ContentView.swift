@@ -16,7 +16,7 @@ struct ContentView: View {
     @State private var ringPull = RingPull()
 
     enum TodaySheet: String, Identifiable {
-        case weight, quickCalories, newFood, newDish, scanner, fasting
+        case weight, quickCalories, newFood, newDish, scanner, fasting, cruiseExit
         var id: String { rawValue }
     }
     @State private var showingMeasurements = false
@@ -58,6 +58,9 @@ struct ContentView: View {
     @State private var initialUsualMeal: UsualMeal.Suggestion? = nil
     /// Крупное кольцо уехало под шапку — в шапке его подменяет миниатюра.
     @State private var ringIsAway = false
+    /// Экран на виду. Лист о возврате подсчёта показываем только тогда: из
+    /// скрытой вкладки он не откроется.
+    @State private var isOnScreen = false
     /// Поверх «Сегодня» что-то открыто.
     private var isCovered: Bool {
         todaySheet != nil || showingAdd || appendingTo != nil || showingMeasurements
@@ -87,6 +90,13 @@ struct ContentView: View {
             entryAction = action
             showingAdd = true
         }
+    }
+
+    /// Сообщение о возврате подсчёта — когда экран на виду и поверх ничего
+    /// нет; иначе после того, как закроется открытое.
+    private func presentCruiseExitIfNeeded() {
+        guard isOnScreen, !isCovered, store.cruise.pendingExit != nil else { return }
+        todaySheet = .cruiseExit
     }
 
     /// Копия, к которой надо прокрутить список. Сбрасывается сразу после
@@ -142,8 +152,10 @@ struct ContentView: View {
                 // На списке целиком оно побеждало прозрачный фон, заданный
                 // строке: первый экран получал белую плашку во всю свою
                 // высоту, и в светлой теме под плитками торчал её край.
-                diarySections
-                    .glassRow()
+                if !store.isCruising {
+                    diarySections
+                        .glassRow()
+                }
             }
             .listStyle(.insetGrouped)
             // Поле списка уже на `glassRoom`, чтобы ячейка с плитками вышла
@@ -164,6 +176,13 @@ struct ContentView: View {
             // уходит под шапку, растворяясь.
             .scrollEdgeEffectStyle(.soft, for: .top)
             .scrollIndicators(.hidden)
+            // Пусто вне режима: модификатор стоит всегда, иначе ветвление
+            // пересоздавало бы список вместе со стеком навигации.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if store.isCruising {
+                    CruiseWeighButton { todaySheet = .weight }
+                }
+            }
             // Перетяг спрашиваем у самого списка, а не вычисляем по тому, где
             // оказалось кольцо.
             //
@@ -254,7 +273,7 @@ struct ContentView: View {
 
                 ToolbarItem(placement: .topBarLeading) {
                     HStack(spacing: 8) {
-                        if ringIsAway {
+                        if ringIsAway && !store.isCruising {
                             ProgressRing(
                                 consumed: store.consumedToday,
                                 goal: store.adaptedTodayGoal,
@@ -298,7 +317,7 @@ struct ContentView: View {
                             // системном шрифте и в других языках строка
                             // длиннее, и отступать ей лучше ступенями, чем
                             // обрываться.
-                            if !ringIsAway {
+                            if !ringIsAway || store.isCruising {
                                 ViewThatFits(in: .horizontal) {
                                     Text(Self.dateLine(.dateTime.weekday(.wide).day().month(.wide)))
                                     Text(Self.dateLine(.dateTime.weekday(.abbreviated).day().month(.wide)))
@@ -319,6 +338,9 @@ struct ContentView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack {
                         Menu {
+                            // В режиме еду не записывают, и звать к этому
+                            // меню не должно.
+                            if !store.isCruising {
                             Button {
                                 todaySheet = .scanner
                             } label: {
@@ -347,6 +369,7 @@ struct ContentView: View {
                                 Label("Новый рецепт", systemImage: "frying.pan")
                             }
                             Divider()
+                            }
                             Button {
                                 todaySheet = .weight
                             } label: {
@@ -399,7 +422,10 @@ struct ContentView: View {
                         }
                 }
             }
-            .sheet(isPresented: $showingAdd, onDismiss: { entryAction = nil }) {
+            .sheet(isPresented: $showingAdd, onDismiss: {
+                entryAction = nil
+                presentCruiseExitIfNeeded()
+            }) {
                 AddEntryView(store: store, initialAction: entryAction,
                              initialUsualMeal: initialUsualMeal,
                              onFinish: { showingAdd = false; initialUsualMeal = nil })
@@ -414,7 +440,7 @@ struct ContentView: View {
                              onFinish: { appendingTo = nil })
                 .presentationBackground(Color(.systemBackground))
             }
-            .sheet(item: $todaySheet) { sheet in
+            .sheet(item: $todaySheet, onDismiss: presentCruiseExitIfNeeded) { sheet in
                 switch sheet {
                 case .weight:
                     AddWeightView(store: store)
@@ -453,12 +479,21 @@ struct ContentView: View {
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                     }
                     .presentationDetents([.medium])
+                case .cruiseExit:
+                    if let exit = store.cruise.pendingExit {
+                        CruiseExitSheet(exit: exit,
+                                        anchorKg: store.cruise.anchor?.weightKg,
+                                        points: store.cruiseRecentWeights,
+                                        imperial: useImperial) { todaySheet = nil }
+                            // Смахнули или нажали — сообщение прочитано.
+                            .onDisappear { store.acknowledgeCruiseExit() }
+                    }
                 }
             }
             // Замеры открываются прямо здесь, а не переходом на экран замеров:
             // по контролу приходят с лентой в руках, чтобы вбить числа, а не
             // смотреть выводы. Выводы — там, где им и место, на «Теле».
-            .fullScreenCover(isPresented: $showingMeasurements) {
+            .fullScreenCover(isPresented: $showingMeasurements, onDismiss: presentCruiseExitIfNeeded) {
                 MeasurementEntrySheet(store: store, isPresented: $showingMeasurements)
             }
             .navigationDestination(isPresented: $showingDayNutrition) {
@@ -523,6 +558,13 @@ struct ContentView: View {
                 syncKosherActivity()
             }
             .onAppear { syncKosherActivity() }
+            .onAppear {
+                isOnScreen = true
+                presentCruiseExitIfNeeded()
+            }
+            .onDisappear { isOnScreen = false }
+            .onChange(of: store.cruise.pendingExit) { _, _ in presentCruiseExitIfNeeded() }
+            .onChange(of: store.isCruising) { _, _ in ringIsAway = false }
             }
         }
         // Клавиатура этот экран не двигает.
@@ -553,7 +595,22 @@ private extension ContentView {
     ///
     /// Порядок читается как отъезд камеры: кольцо и макросы — это прямо
     /// сейчас, дальше вес с планом (недели) и неделя позади.
+    @ViewBuilder
     var summaryCards: some View {
+        if let summary = store.cruiseSummary {
+            CruiseToday(summary: summary, imperial: useImperial) {
+                if hasDayHints {
+                    dayHints
+                }
+            }
+            .padding(.horizontal, Self.glassRoom)
+        } else {
+            countingCards
+        }
+    }
+
+    /// Обычный «Сегодня»: кольцо, подсказки, вес и макросы.
+    var countingCards: some View {
         VStack(spacing: 8) {
             // Полоска дней первой строкой содержимого, а не прибитой панелью.
             //
@@ -738,7 +795,7 @@ private extension ContentView {
     /// оставался светлый обрезок с провалом до дневника.
     private var hasDayHints: Bool {
         if mainHint != nil { return true }
-        if store.calorieBankBonus != 0 { return true }
+        if store.calorieBankBonus != 0 && !store.isCruising { return true }
         return false
     }
 
@@ -756,12 +813,18 @@ private extension ContentView {
         // сознательный, и напоминать о нём значит испортить праздник.
         let advice = dailyAdvice ?? .none
         let isBirthday = store.profile?.birthDate.map { UserProfile.isBirthday(bornOn: $0, now: now) } ?? false
-        var hints = DayHint.from({ if case .overGoal = advice, isBirthday { return .none } else { return advice } }(), now: now)
-            + DayHint.from(recovery: store.recoveryAdvice(now: now), now: now)
+        // В режиме подсказки про еду молчат: звать записывать или считать
+        // калории приложение не должно.
+        let counting = !store.isCruising
+        var hints: [DayHint] = []
+        if counting {
+            hints += DayHint.from({ if case .overGoal = advice, isBirthday { return .none } else { return advice } }(), now: now)
+            hints += DayHint.from(recovery: store.recoveryAdvice(now: now), now: now)
+        }
         if let fasting = store.fastingHint(now: now) {
             hints += DayHint.fasting(daysUntil: fasting.daysUntil, kind: fasting.kind.rawValue, now: now)
         }
-        if store.isPremium, store.reviewIsDue, let proposal = store.proposedGoal {
+        if counting, store.isPremium, store.reviewIsDue, let proposal = store.proposedGoal {
             hints += DayHint.weeklyReview(proposal: proposal, now: now)
         }
         if needsBackupReminder { hints += DayHint.backup(now: now) }
@@ -773,7 +836,7 @@ private extension ContentView {
             hints += DayHint.measurements(now: now)
         }
         if let weightExplanation { hints += DayHint.weight(weightExplanation, now: now) }
-        if let weightForecast {
+        if counting, let weightForecast {
             hints += DayHint.forecast(weightForecast.forecast, trendKg: weightForecast.trendKg, now: now)
         }
         let kosher = KosherSettings.shared
@@ -1096,7 +1159,7 @@ private extension ContentView {
                 .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
             }
 
-            if store.calorieBankBonus != 0 {
+            if store.calorieBankBonus != 0 && !store.isCruising {
                 Button { showingBankInfo = true } label: {
                     HStack(spacing: 4) {
                         Image(systemName: store.calorieBankBonus > 0 ? "arrow.up.circle.fill" : "arrow.down.circle.fill")

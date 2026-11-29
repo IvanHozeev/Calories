@@ -645,6 +645,43 @@ final class CaloriesUITests: XCTestCase {
                              "«Сегодня» должно стоять после шагов")
     }
 
+    /// В режиме вместо кольца калорий — кольцо-коридор веса, и из «+» убрана
+    /// вся еда: приложение не должно звать записывать.
+    @MainActor
+    func testCruiseReplacesTheRingWithTheCorridor() {
+        let app = launchApp(premium: true, extraArguments: ["-ui_test_seed_cruise", "YES"])
+        let corridor = app.descendants(matching: .any).matching(identifier: "cruiseRing").firstMatch
+        XCTAssertTrue(corridor.waitForExistence(timeout: 10), "Нет кольца-коридора")
+        XCTAssertTrue(app.buttons["cruiseWeigh"].isHittable, "«Взвеситься» не под пальцем")
+        let ring = app.descendants(matching: .any).matching(identifier: "addFromRing").firstMatch
+        XCTAssertFalse(ring.exists, "Кольцо калорий осталось в режиме")
+
+        app.navigationBars["Today"].buttons["addMenu"].tap()
+        XCTAssertTrue(app.buttons["openFasting"].waitForExistence(timeout: 5), "Меню не открылось")
+        XCTAssertFalse(app.buttons["Meal"].exists, "В меню режима осталась еда")
+        XCTAssertFalse(app.buttons["Calories only"].exists, "В меню режима остались калории")
+    }
+
+    /// Предохранитель срабатывает, пока открыт лист взвешивания: сообщение
+    /// обязано появиться после того, как лист закроется.
+    @MainActor
+    func testCruiseExitMessageFollowsTheWeighSheet() {
+        let app = launchApp(premium: true, extraArguments: ["-ui_test_seed_cruise", "edge"])
+        let weigh = app.buttons["cruiseWeigh"]
+        XCTAssertTrue(weigh.waitForExistence(timeout: 10), "Режим не включён")
+        weigh.tap()
+        // Колёса открываются на последнем весе — 90 кг, этого и достаточно.
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "Лист взвешивания не открылся")
+        save.tap()
+
+        let close = app.buttons["cruiseExitClose"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "Нет сообщения о возврате подсчёта")
+        close.tap()
+        let ring = app.descendants(matching: .any).matching(identifier: "addFromRing").firstMatch
+        XCTAssertTrue(ring.waitForExistence(timeout: 10), "Кольцо калорий не вернулось")
+    }
+
     /// Вкладка «Рацион» открывает экран всей еды: свои блюда, свои продукты
     /// и база. Оттуда же свой продукт правится — категорию и состав иначе
     /// поменять было негде.

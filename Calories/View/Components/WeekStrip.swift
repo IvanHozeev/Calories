@@ -143,6 +143,9 @@ struct WeekStrip: View {
     /// Дугу голосом не прочитать: число, съеденное и промах — словами.
     private func accessibilityText(_ day: DayMark, number: Int) -> String {
         var text = "\(Self.weekdayLabel(day.date)) \(number)"
+        if day.isCruise {
+            text += ", " + String(localized: "Интуитивное питание")
+        }
         if day.hasEntries {
             text += ", " + String(format: String(localized: "%lld ккал"), day.consumed)
         }
@@ -188,7 +191,10 @@ private struct DayRing: View {
 
     /// Кольцо дня не перекрашивается: покрашенный целиком день читался приговором.
     /// Сторону видно по дуге: недобор короткий, у перебора есть индиго.
-    private var color: Color { ProgressRing.kcalColors[0] }
+    private var color: Color {
+        // День круиз-контроля — нейтральная дорожка: судить в нём нечего.
+        day.isCruise ? Color.secondary : ProgressRing.kcalColors[0]
+    }
 
     var body: some View {
         ZStack {

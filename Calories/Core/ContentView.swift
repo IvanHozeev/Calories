@@ -244,9 +244,14 @@ struct ContentView: View {
                 // как бы сама собой; стоило дате уйти, и всё съезжало к
                 // середине. Ни `maxWidth: .infinity`, ни распорка внутри
                 // ряда этого не меняют. В левом слоте прижимать нечего — он
-                // и есть левый край, и тем же слотом стоят «Профиль» с
-                // «Рационом», так что все три вкладки начинаются на одной
-                // вертикали.
+                // и есть левый край.
+                // Шаги — перед названием и датой: слева всё про сегодняшний день,
+                // справа действия. Своим элементом, чтобы остаться капсулой.
+                ToolbarItem(placement: .topBarLeading) {
+                    StepsChip(store: stepStore) { showingSteps = true }
+                        .accessibilityIdentifier("steps")
+                }
+
                 ToolbarItem(placement: .topBarLeading) {
                     HStack(spacing: 8) {
                         if ringIsAway {
@@ -368,12 +373,6 @@ struct ContentView: View {
                         .accessibilityIdentifier("addMenu")
                     }
                     .animation(.spring(response: 0.3, dampingFraction: 0.8), value: ringIsAway)
-                }
-
-                // Отдельный ToolbarItem для шагов (остается на своем месте)
-                ToolbarItem(placement: .topBarTrailing) {
-                    StepsChip(store: stepStore) { showingSteps = true }
-                        .accessibilityIdentifier("steps")
                 }
             }
             .background {
@@ -1269,7 +1268,7 @@ private extension ContentView {
     }
 }
 
-/// Шаги капсулой в тулбаре, напротив плюса.
+/// Шаги капсулой в тулбаре, перед названием дня.
 ///
 /// Раньше это была целая карточка между макросами и неделей. На шаги смотрят
 /// мельком — хватит числа и кольца размером с кнопку, — а место на экране

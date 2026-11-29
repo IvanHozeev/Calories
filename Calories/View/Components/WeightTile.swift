@@ -62,33 +62,28 @@ struct WeightTile: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 header
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    weightLine
-                    if offersWeighIn {
-                        Button(action: onWeighIn) { weighInLabel }
-                            .buttonStyle(.plain)
-                            // Подпись кнопки не ужимается и не обрезается
-                            // («Log we…»): места не хватало, потому что линия
-                            // справа держала свои 112 точек. Теперь уступает
-                            // линия, а не кнопка.
-                            .fixedSize()
-                            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
-                            .accessibilityIdentifier("weightTileWeighIn")
-                    } else if let changeText {
-                        Text(verbatim: changeText)
-                            .font(.app(.caption))
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                // Не помещаются в строку — кнопка или сдвиг уходят под вес: так
+                // бывает с крупным системным шрифтом.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        weightLine
+                        weightNote
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        weightLine
+                        weightNote
                     }
                 }
             }
+            // Ширину сначала получает колонка с весом, линии достаётся остаток.
+            // Поровну делить нельзя: линия держала свои 112 точек, и вес
+            // обрезался до «8…».
+            .layoutPriority(1)
             Spacer(minLength: 0)
             if series.count > 1 {
                 sparkline
                     // Ширина гибкая: на длинной подписи «Gewicht eintragen» с
-                    // кнопкой линия становится короче, а не кнопка обрезается.
+                    // кнопкой линия становится короче, а вес и кнопка — нет.
                     .frame(minWidth: 40, maxWidth: 112)
                     .frame(height: 32)
             }
@@ -100,6 +95,26 @@ struct WeightTile: View {
         .tileSurface()
         .onTapGesture(perform: onOpen)
         .accessibilityElement(children: .contain)
+    }
+
+    /// Что стоит рядом с весом: кнопка «Взвеситься» или сдвиг за неделю.
+    @ViewBuilder
+    private var weightNote: some View {
+        if offersWeighIn {
+            Button(action: onWeighIn) { weighInLabel }
+                .buttonStyle(.plain)
+                // Подпись кнопки не ужимается и не обрезается («Log we…»).
+                .fixedSize()
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                .accessibilityIdentifier("weightTileWeighIn")
+        } else if let changeText {
+            Text(verbatim: changeText)
+                .font(.app(.caption))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
     }
 
     /// Шапка: значок и название фазы, за ними неделя плана.
@@ -139,6 +154,8 @@ struct WeightTile: View {
         .font(.app(.title3, weight: .bold))
         .monospacedDigit()
         .lineLimit(1)
+        // Само число не обрезается никогда: это то, ради чего плитка.
+        .fixedSize()
     }
 
     private var weighInLabel: some View {

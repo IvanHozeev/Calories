@@ -289,6 +289,8 @@ struct FoodQuantityView: View {
                 .buttonStyle(MainActionButtonStyle(fill: dayState.buttonColor))
                 .accessibilityIdentifier("addToMeal")
             }
+            // Обе кнопки одной высоты — по более высокой подписи.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 10)
@@ -441,7 +443,39 @@ private struct MainMealLabel: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Подпись «Сохранить»: из приёма пищи — какой приём и под ним его калории.
+///
+/// Двумя строками: кнопке достаётся половина ширины, и в одну строку название приёма с
+/// калориями не помещалось — мельчало и обрывалось на «150…».
+private struct SaveMealLabel: View {
+    let title: String
+    /// nil — экран открыт не из приёма пищи, и это одно слово «Сохранить».
+    let amount: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let amount {
+                Text(verbatim: title)
+                    .font(.app(.caption, weight: .semibold))
+                    // Длинное название («Enregistrer le petit-déjeuner») переносится.
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.8)
+                Text(verbatim: amount)
+                    .monospacedDigit()
+                    .lineLimit(1)
+            } else {
+                Text(verbatim: title)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+        }
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -459,18 +493,19 @@ private struct SaveMealButton: View {
 
     private var title: String {
         guard let mealTime else { return String(localized: "Сохранить") }
-        return "\(MealPeriod.period(for: mealTime).saveTitle) · \(calories) \(String(localized: "ккал"))"
+        return MealPeriod.period(for: mealTime).saveTitle
+    }
+
+    private var amount: String? {
+        mealTime == nil ? nil : "\(calories) \(String(localized: "ккал"))"
     }
 
     private var button: some View {
         Button(action: action) {
-            Text(verbatim: title)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .frame(maxWidth: .infinity)
+            SaveMealLabel(title: title, amount: amount)
         }
         .accessibilityIdentifier("addAndSave")
-        .accessibilityLabel(mealTime == nil ? Text("Добавить и сохранить") : Text(verbatim: title))
+        .accessibilityLabel(amount.map { Text(verbatim: "\(title) · \($0)") } ?? Text("Добавить и сохранить"))
     }
 
     var body: some View {
@@ -665,6 +700,8 @@ struct DishQuantityView: View {
                 .buttonStyle(MainActionButtonStyle(fill: dayState.buttonColor))
                 .accessibilityIdentifier("addToMeal")
             }
+            // Обе кнопки одной высоты — по более высокой подписи.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 10)

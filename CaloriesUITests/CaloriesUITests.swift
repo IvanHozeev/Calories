@@ -606,14 +606,15 @@ final class CaloriesUITests: XCTestCase {
                        "Кольцо уехало по вертикали из-за клавиатуры под листом")
     }
 
-    /// Названия вкладок начинаются на одной вертикали.
+    /// «Профиль» и «Рацион» начинаются на одной вертикали, «Сегодня» — после
+    /// шагов: они стоят перед названием дня по просьбе владельца.
     ///
     /// Средний слот тулбара к левому краю не прижимается — он центрует то,
     /// что в нём лежит, — и «Профиль» стоял посреди шапки, пока «Рацион» с
     /// длинным названием выглядел правильным. Разницу в двадцать точек глаз
     /// замечает только рядом, а вкладки рядом не показать.
     @MainActor
-    func testTabTitlesShareTheSameLeftEdge() {
+    func testTabTitlesKeepTheirLeftEdges() {
         let app = launchApp()
 
         func titleLeft(_ tab: String, bar: String) -> CGFloat {
@@ -632,13 +633,16 @@ final class CaloriesUITests: XCTestCase {
         }
 
         let today = titleLeft("Today", bar: "Today")
+        let steps = app.buttons["steps"]
+        XCTAssertTrue(steps.exists, "Нет шагов в шапке «Сегодня»")
+        let stepsRight = steps.frame.maxX
         let profile = titleLeft("Profile", bar: "Profile")
         let pantry = titleLeft("Pantry", bar: "Pantry")
 
-        XCTAssertEqual(profile, today, accuracy: 1,
-                       "«Профиль» начинается не там, где «Сегодня»")
-        XCTAssertEqual(pantry, today, accuracy: 1,
-                       "«Рацион» начинается не там, где «Сегодня»")
+        XCTAssertEqual(pantry, profile, accuracy: 1,
+                       "«Рацион» начинается не там, где «Профиль»")
+        XCTAssertGreaterThan(today, stepsRight,
+                             "«Сегодня» должно стоять после шагов")
     }
 
     /// Вкладка «Рацион» открывает экран всей еды: свои блюда, свои продукты

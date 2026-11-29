@@ -177,6 +177,8 @@ private struct CruiseInfoSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(.app(.body))
+        // Поле — на случай двух строк: в длинных языках они упирались в кант.
+        .padding(.vertical, 8)
         .frame(minHeight: 48)
     }
 }

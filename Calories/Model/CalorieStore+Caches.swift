@@ -123,7 +123,7 @@ extension CalorieStore {
         // Сводки по дням — один проход по сгруппированному словарю
         // entries уже отсортированы по дате desc, порядок внутри группы сохраняется
         let allDays = entriesByDay.map { day, dayEntries in
-            DaySummary(date: day, entries: dayEntries, goal: goal(for: day))
+            DaySummary(date: day, entries: dayEntries, goal: goal(for: day), isCruise: isCruiseDay(day))
         }.sorted { $0.date > $1.date }
         days = allDays
         let pastDays = allDays.filter { !calendar.isDateInToday($0.date) }
@@ -132,7 +132,8 @@ extension CalorieStore {
         lastSevenDays = (0..<7).reversed().map { offset in
             let date = calendar.date(byAdding: .day, value: -offset, to: Date()) ?? Date()
             let day = calendar.startOfDay(for: date)
-            return DaySummary(date: day, entries: entriesByDay[day] ?? [], goal: goal(for: day))
+            return DaySummary(date: day, entries: entriesByDay[day] ?? [], goal: goal(for: day),
+                              isCruise: isCruiseDay(day))
         }
 
         // История: последние 6 дней (не сегодня) всегда + старые дни с записями

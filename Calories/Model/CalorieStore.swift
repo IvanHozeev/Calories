@@ -740,7 +740,8 @@ final class CalorieStore {
             guard let day = calendar.date(byAdding: .day, value: -offset, to: calendar.startOfDay(for: cut.endDate)),
                   day >= cut.startDate else { return false }
             let summary = summary(for: day)
-            return !summary.entries.isEmpty && Double(summary.totalCalories) >= threshold
+            return !summary.isCruise && !summary.entries.isEmpty
+                && Double(summary.totalCalories) >= threshold
         }.count
         return Int((Double(days) / 7).rounded())
     }

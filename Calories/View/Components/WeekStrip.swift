@@ -25,6 +25,8 @@ struct DayMark: Identifiable {
     var consumed: Int = 0
     /// День ещё идёт — судить рано.
     var isToday: Bool = false
+    /// День круиз-контроля: не записывали намеренно, судить нечего.
+    var isCruise: Bool = false
 
     var id: Date { date }
 

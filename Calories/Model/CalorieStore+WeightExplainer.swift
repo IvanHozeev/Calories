@@ -46,7 +46,7 @@ extension CalorieStore {
         var carbsCache: [Date: Double?] = [:]
         func carbs(on day: Date) -> Double? {
             if let cached = carbsCache[day] { return cached }
-            let entries = entriesByDay[day] ?? []
+            let entries = diaryEntries(on: day)
             let value: Double? = entries.isEmpty ? nil : entries.reduce(0) { $0 + $1.carbs }
             carbsCache[day] = value
             return value
@@ -58,7 +58,8 @@ extension CalorieStore {
             let micros = micronutrients(on: day)
             // Натрий складывается, и неполный день его занижает: считаем
             // только почти целиком известные дни.
-            let value: Double? = micros.coverage >= 0.9 ? micros.totals[.sodium] : nil
+            let value: Double? = !isCruiseDay(day) && micros.coverage >= 0.9
+                ? micros.totals[.sodium] : nil
             sodiumCache[day] = value
             return value
         }
@@ -76,7 +77,7 @@ extension CalorieStore {
         let lateFrom = sleepHour - Self.lateMealHoursBeforeSleep
 
         func lateHours(on day: Date) -> Double {
-            guard let last = (entriesByDay[day] ?? []).map(\.date).max() else { return 0 }
+            guard let last = diaryEntries(on: day).map(\.date).max() else { return 0 }
             let parts = calendar.dateComponents([.hour, .minute], from: last)
             let hour = Double(parts.hour ?? 0) + Double(parts.minute ?? 0) / 60
             return max(0, hour - lateFrom)

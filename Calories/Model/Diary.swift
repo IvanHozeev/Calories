@@ -477,6 +477,8 @@ struct DaySummary: Identifiable {
     let date: Date
     let entries: [FoodEntry]
     let goal: Int
+    /// День круиз-контроля: записи, если есть, видны, но в расчёты не идут.
+    var isCruise: Bool = false
 
     var id: Date { date }
 

@@ -31,6 +31,10 @@ extension CalorieStore {
             // Голодание — день с «записью» и в норме, как и для серии: пустой
             // кружок в неделе и в истории читался бы как забытый дневник.
             let isToday = calendar.isDateInToday(date)
+            if isCruiseDay(date) {
+                return DayMark(date: date, hasEntries: false, onGoal: false, goal: dayGoal,
+                               consumed: 0, isToday: isToday, isCruise: true)
+            }
             if isFastDay(date) {
                 return DayMark(date: date, hasEntries: true, onGoal: true, goal: dayGoal,
                                consumed: dayGoal, isToday: isToday)
@@ -72,8 +76,12 @@ extension CalorieStore {
         for entry in weightEntries.sorted(by: { $0.date < $1.date }) {
             weightByDay[calendar.startOfDay(for: entry.date)] = entry.weightKg
         }
+        // После круиз-контроля окно начинается заново: старая еда рядом с
+        // весом за дни без записей дала бы расход, которого не было.
+        let resumed = cruise.periods.last?.end
         return (0..<window).reversed().compactMap { offset in
             guard let date = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
+            if let resumed, date <= resumed { return nil }
             // День поста в расчёт не идёт вовсе — ни едой, ни весом.
             //
             // Он не говорит о привычном расходе: съедено почти ничего, а вес в
@@ -93,7 +101,9 @@ extension CalorieStore {
     }
 
     func computeAdaptiveTDEE() -> AdaptiveTDEE.Result? {
-        AdaptiveTDEE.estimate(adaptiveDays())
+        // В режиме расход замирает на последнем значении: считать его не по чему.
+        guard !isCruising else { return nil }
+        return AdaptiveTDEE.estimate(adaptiveDays())
     }
 
     /// Сколько дней подряд закрыта норма белка. Историческая норма нигде не фиксируется,
@@ -110,12 +120,13 @@ extension CalorieStore {
             return entries.reduce(0) { $0 + $1.protein } >= target
         }
 
-        var streak = hit(today) ? 1 : 0
-        var date = calendar.date(byAdding: .day, value: -1, to: today) ?? today
-        while hit(date) {
+        var streak = !isCruiseDay(today) && hit(today) ? 1 : 0
+        var date = today
+        while let previous = calendar.date(byAdding: .day, value: -1, to: date) {
+            date = previous
+            if isCruiseDay(date) { continue }
+            guard hit(date) else { break }
             streak += 1
-            guard let prev = calendar.date(byAdding: .day, value: -1, to: date) else { break }
-            date = prev
         }
         return streak
     }
@@ -144,25 +155,17 @@ extension CalorieStore {
         let today = calendar.startOfDay(for: Date())
 
         // On-goal streak (логирование + попадание в калории)
-        var currentStreak = 0
-        if isDayKept(today) { currentStreak += 1 }
-        var pastDate = calendar.date(byAdding: .day, value: -1, to: today) ?? today
-        while true {
-            guard isDayKept(pastDate) else { break }
-            currentStreak += 1
-            guard let prev = calendar.date(byAdding: .day, value: -1, to: pastDate) else { break }
-            pastDate = prev
-        }
+        let currentStreak = runEnding(on: today, isCounted: isDayKept)
 
         var best = 0
         var run = 0
         var prevDate: Date? = nil
         let pastDays = Set(entriesByDay.keys).union(fastDates)
-            .filter { !calendar.isDateInToday($0) }
+            .filter { !calendar.isDateInToday($0) && !isCruiseDay($0) }
             .sorted()
         for date in pastDays {
             if isDayKept(date) {
-                let consecutive = prevDate.map { calendar.date(byAdding: .day, value: 1, to: $0) == date } ?? false
+                let consecutive = prevDate.map { follows(date, after: $0) } ?? false
                 run = consecutive ? run + 1 : 1
                 prevDate = date
                 best = max(best, run)
@@ -173,17 +176,35 @@ extension CalorieStore {
         }
 
         // Logging streak (просто есть записи за день)
-        var loggingStreak = 0
-        if isDayLogged(today) { loggingStreak += 1 }
-        var logDate = calendar.date(byAdding: .day, value: -1, to: today) ?? today
-        while true {
-            guard isDayLogged(logDate) else { break }
-            loggingStreak += 1
-            guard let prev = calendar.date(byAdding: .day, value: -1, to: logDate) else { break }
-            logDate = prev
-        }
+        let loggingStreak = runEnding(on: today, isCounted: isDayLogged)
 
         return (currentStreak, max(best, currentStreak), loggingStreak)
+    }
+
+    /// Сколько зачтённых дней подряд заканчивается на `today`. Сегодня ещё
+    /// идёт, поэтому незачтённое серию не рвёт. Дни круиз-контроля не растят
+    /// её и не рвут: счёт идёт через них.
+    private func runEnding(on today: Date, isCounted: (Date) -> Bool) -> Int {
+        let calendar = Calendar.current
+        var count = !isCruiseDay(today) && isCounted(today) ? 1 : 0
+        var date = today
+        while let previous = calendar.date(byAdding: .day, value: -1, to: date) {
+            date = previous
+            if isCruiseDay(date) { continue }
+            guard isCounted(date) else { break }
+            count += 1
+        }
+        return count
+    }
+
+    /// Идёт ли `date` сразу за `previous`, если между ними только дни режима.
+    private func follows(_ date: Date, after previous: Date) -> Bool {
+        let calendar = Calendar.current
+        var next = calendar.date(byAdding: .day, value: 1, to: previous)
+        while let day = next, day < date, isCruiseDay(day) {
+            next = calendar.date(byAdding: .day, value: 1, to: day)
+        }
+        return next == date
     }
 
     /// Эффективная цель на конкретную дату: если активен план с недельным циклом — берём
@@ -378,7 +399,7 @@ extension CalorieStore {
                 proteinTarget: protein,
                 fatTarget: fat,
                 carbsTarget: max(0, (Double(day.goal) - locked) / MacroTargets.kcalPerCarbGram),
-                hasEntries: !day.entries.isEmpty
+                hasEntries: !day.entries.isEmpty && !day.isCruise
             )
         }
     }
@@ -442,6 +463,7 @@ extension CalorieStore {
 
         for offset in 0..<daysFromFirst {
             guard let date = calendar.date(byAdding: .day, value: offset, to: weekStart) else { continue }
+            guard !isCruiseDay(date) else { continue }
             let dayEntries = entriesByDay[date] ?? []
             // Пустой день пропускаем: забытый день не должен изображать нулевую
             // еду и раздувать банк. Отмеченное голодание — другое дело, там ноль
@@ -465,7 +487,8 @@ extension CalorieStore {
     /// Сводка за конкретный день — O(1) через entriesByDay.
     func summary(for date: Date) -> DaySummary {
         let day = Calendar.current.startOfDay(for: date)
-        return DaySummary(date: day, entries: entriesByDay[day] ?? [], goal: goal(for: day))
+        return DaySummary(date: day, entries: entriesByDay[day] ?? [], goal: goal(for: day),
+                          isCruise: isCruiseDay(day))
     }
 
     /// Что съедено за период: в среднем за день с записями, и сколько таких дней.
@@ -481,7 +504,7 @@ extension CalorieStore {
         var protein = 0.0
         while day <= last {
             let summary = summary(for: day)
-            if !summary.entries.isEmpty {
+            if !summary.isCruise, !summary.entries.isEmpty {
                 days += 1
                 calories += Double(summary.totalCalories)
                 protein += summary.totalMacros.protein
@@ -502,7 +525,7 @@ extension CalorieStore {
         var gaps: [Int] = []
         while day <= last {
             let summary = summary(for: day)
-            if !summary.entries.isEmpty, summary.goal > 0 {
+            if !summary.isCruise, !summary.entries.isEmpty, summary.goal > 0 {
                 gaps.append(summary.totalCalories - summary.goal)
             }
             guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
@@ -629,7 +652,7 @@ extension CalorieStore {
         let today = calendar.startOfDay(for: now)
         return (1...max(days, 1)).compactMap { offset -> MealAdherence.Day? in
             guard let date = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            let entries = (entriesByDay[date] ?? []).map { (date: $0.date, calories: $0.calories) }
+            let entries = diaryEntries(on: date).map { (date: $0.date, calories: $0.calories) }
             guard !entries.isEmpty else { return nil }
             // Окна — без личных сдвигов приёмов.
             //
@@ -672,7 +695,7 @@ extension CalorieStore {
         }
 
         for date in days {
-            let entries = entriesByDay[date] ?? []
+            let entries = diaryEntries(on: date)
             // Пустой день в среднее не идёт: забытый дневник — не голодание.
             guard !entries.isEmpty else { continue }
             input.eaten.append(entries.reduce(0) { $0 + $1.calories })
@@ -855,7 +878,7 @@ extension CalorieStore {
 
         // Съеденное против нормы — по тем дням, где записи есть. Пустой день
         // не значит «съедено ноль», и считать его нулём было бы враньём.
-        let logged: [DaySummary] = days.filter { $0.date >= from && !$0.entries.isEmpty }
+        let logged: [DaySummary] = days.filter { $0.date >= from && !$0.entries.isEmpty && !$0.isCruise }
         if !logged.isEmpty {
             let eaten: Int = logged.reduce(0) { $0 + $1.totalCalories }
             let goals: Int = logged.reduce(0) { $0 + $1.goal }

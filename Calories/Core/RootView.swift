@@ -119,6 +119,21 @@ struct RootView: View {
                 quickActions.refreshShortcutItems()
             }
         }
+        // Режим включился или выключился — напоминания о еде снимаются или
+        // возвращаются, а на виджетах меняется всё.
+        .onChange(of: store.cruise.isActive, initial: true) { _, isActive in
+            guard CruiseNotifications.takeModeChange(isActive: isActive) else { return }
+            MealReminders.reschedule(settings: .shared, store: store, cruising: isActive)
+            ReminderStore().rescheduleAll()
+            CruiseNotifications.reschedule(store: store)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        // Новое взвешивание переносит даты напоминаний о нехватке веса.
+        .onChange(of: store.weightEntries.count) { _, _ in
+            guard store.isCruising else { return }
+            CruiseNotifications.reschedule(store: store)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             store.refreshIfDayChanged()
         }

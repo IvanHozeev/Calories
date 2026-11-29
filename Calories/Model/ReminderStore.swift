@@ -104,10 +104,16 @@ final class ReminderStore {
         rescheduleAll()
     }
 
+    /// Что из напоминаний должно стоять сейчас. Во время круиз-контроля —
+    /// ничего: все три зовут записать еду.
+    var scheduledReminders: [ReminderItem] {
+        guard appEnabled, !CruiseState.load(from: defaults).isActive else { return [] }
+        return reminders.filter(\.isEnabled)
+    }
+
     func rescheduleAll() {
         center.removePendingNotificationRequests(withIdentifiers: reminders.map(\.id))
-        guard appEnabled else { return }
-        for reminder in reminders where reminder.isEnabled {
+        for reminder in scheduledReminders {
             let content = UNMutableNotificationContent()
             content.title = reminder.title
             content.body = reminder.notificationBody

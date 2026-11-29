@@ -85,7 +85,8 @@ enum MealReminders {
     @MainActor
     static func reschedule(settings: MealScheduleSettings,
                            store: CalorieStore? = nil,
-                           center: UNUserNotificationCenter = .current()) {
+                           center: UNUserNotificationCenter = .current(),
+                           cruising: Bool = CruiseState.load(from: .standard).isActive) {
         // Всё, что зависит от дневника, считаем здесь и сейчас: внутрь
         // замыкания центра уведомлений главный актор не заходит.
         let plan = store.map { plannedMeals(settings: settings, store: $0) } ?? []
@@ -108,7 +109,8 @@ enum MealReminders {
                                                                                         repeats: true)))
             }
 
-            guard settings.isEnabled else { return }
+            // В круиз-контроле еду не записывают — остаётся только взвешивание.
+            guard settings.isEnabled, !cruising else { return }
             let times = MealSchedule.times(wake: settings.today(settings.wake),
                                            sleep: settings.today(settings.sleep),
                                            count: settings.count,

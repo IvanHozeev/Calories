@@ -655,6 +655,8 @@ final class CaloriesUITests: XCTestCase {
         XCTAssertTrue(app.buttons["cruiseWeigh"].isHittable, "«Взвеситься» не под пальцем")
         let ring = app.descendants(matching: .any).matching(identifier: "addFromRing").firstMatch
         XCTAssertFalse(ring.exists, "Кольцо калорий осталось в режиме")
+        let protein = app.descendants(matching: .any).matching(identifier: "cruiseProtein").firstMatch
+        XCTAssertTrue(protein.exists, "Нет ориентира по белку")
 
         app.navigationBars["Today"].buttons["addMenu"].tap()
         XCTAssertTrue(app.buttons["openFasting"].waitForExistence(timeout: 5), "Меню не открылось")

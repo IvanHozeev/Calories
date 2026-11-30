@@ -458,6 +458,12 @@ final class CalorieStore {
             keepsCruiseInMemory = true
             cruise = seeded.state
             weightEntries = seeded.weights
+            // Без профиля нет ориентира по белку. Только в памяти и только
+            // там, где тесты не взвешиваются: взвешивание сохранило бы его.
+            if variant == "YES", profile == nil {
+                profile = UserProfile(weightKg: 82.4, heightCm: 180, age: 30, sex: .male,
+                                      activityLevel: .moderate, goal: .maintenance, proteinPerKg: 1.8)
+            }
         }
 #endif
 

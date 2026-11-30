@@ -79,6 +79,10 @@ struct CruiseToday<Hints: View>: View {
                 .multilineTextAlignment(.center)
             }
 
+            if let protein = summary.proteinTarget {
+                proteinLine(protein)
+            }
+
             if let exit = summary.silenceExit {
                 silenceCard(exit)
             }
@@ -148,6 +152,25 @@ struct CruiseToday<Hints: View>: View {
         return String(format: String(localized: "Вес %1$@, коридор от %2$@ до %3$@"), weight,
                       CruiseText.weight(summary.anchorKg - CruiseRules.corridorKg, imperial: imperial),
                       CruiseText.weight(summary.anchorKg + CruiseRules.corridorKg, imperial: imperial))
+    }
+
+    /// Ориентир по белку тихой строкой: за ним режим не следит и записывать
+    /// не просит, но помнить о нём стоит.
+    private func proteinLine(_ grams: Double) -> some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(ProgressRing.proteinColors[1])
+                .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
+            Text(verbatim: String(format: String(localized: "Белок: около %lld г в день"),
+                                  Int(grams.rounded())))
+                .font(.app(.footnote))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("cruiseProtein")
     }
 
     private func silenceCard(_ exit: Date) -> some View {

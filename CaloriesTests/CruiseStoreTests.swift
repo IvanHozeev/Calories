@@ -31,6 +31,15 @@ struct CruiseStoreTests {
         #expect(store.isCruising)
         #expect(store.cruise.anchor?.weightKg == 80)
     }
+    @Test func summaryCarriesTheProteinTarget() {
+        start()
+        #expect(store.cruiseSummary != nil)
+        #expect(store.cruiseSummary?.proteinTarget == nil)        // профиля нет
+        store.updateProfile(UserProfile(weightKg: 80, heightCm: 180, age: 30, sex: .male,
+                                        activityLevel: .moderate, goal: .maintenance, proteinPerKg: 2.0),
+                            syncDailyGoal: false)
+        #expect(store.cruiseSummary?.proteinTarget == 160)
+    }
     @Test func driftTurnsItOffWithAMessage() {
         start()
         weigh(84, [2, 1]); #expect(store.isCruising)              // медиана ещё 80

@@ -11,6 +11,9 @@ nonisolated struct CruiseSummary: Equatable, Sendable {
     /// День, в который режим выключится, если не взвешиваться.
     let silenceExit: Date?
     let since: Date
+    /// Ориентир по белку: за ним режим не следит, только напоминает. nil —
+    /// профиль не заполнен.
+    var proteinTarget: Double? = nil
 }
 
 /// Круиз-контроль в дневнике: включение, предохранитель и дни режима.
@@ -153,7 +156,8 @@ extension CalorieStore {
         let window = CruiseRules.window(daily, on: now, calendar: calendar)
         if window.count >= CruiseRules.minimumDays, let median = CruiseRules.median(window) {
             return CruiseSummary(anchorKg: anchor.weightKg, shownKg: median, lastWeighIn: nil,
-                                 daysCount: window.count, silenceExit: nil, since: since)
+                                 daysCount: window.count, silenceExit: nil, since: since,
+                                 proteinTarget: proteinTarget)
         }
         let today = calendar.startOfDay(for: now)
         let last = daily.keys.filter { $0 <= today }.max()
@@ -166,7 +170,8 @@ extension CalorieStore {
             silenceExit: silent.flatMap {
                 calendar.date(byAdding: .day, value: CruiseRules.silenceDays, to: $0)
             },
-            since: since)
+            since: since,
+            proteinTarget: proteinTarget)
     }
 
     /// Веса по дням за две недели, от давнего к свежему, — для графика в

@@ -17,12 +17,86 @@ nonisolated enum CruiseExitReason: String, Codable, Equatable, Sendable {
     case subscription
 }
 
+/// Календарный день без часового пояса: тридцатое остаётся тридцатым и после
+/// перелёта. Момент полуночи в другом поясе приходится на соседние сутки, и
+/// режим терял бы крайний день.
+nonisolated struct CruiseDay: Codable, Comparable, Sendable {
+    let year: Int
+    let month: Int
+    let day: Int
+
+    init(_ date: Date, calendar: Calendar) {
+        let parts = Self.gregorian(calendar).dateComponents([.year, .month, .day], from: date)
+        year = parts.year ?? 1
+        month = parts.month ?? 1
+        day = parts.day ?? 1
+    }
+
+    /// Начало этих суток в поясе календаря.
+    func date(in calendar: Calendar) -> Date {
+        let gregorian = Self.gregorian(calendar)
+        // Полдень, а не полночь: в части поясов при переводе часов полуночи нет.
+        let noon = DateComponents(year: year, month: month, day: day, hour: 12)
+        return gregorian.startOfDay(for: gregorian.date(from: noon) ?? .distantPast)
+    }
+
+    static func < (left: CruiseDay, right: CruiseDay) -> Bool {
+        (left.year, left.month, left.day) < (right.year, right.month, right.day)
+    }
+
+    /// Строка «2027-03-10». Числом приходил момент времени из первой сборки
+    /// режима — он читается в нынешнем поясе.
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer()
+        if let instant = try? value.decode(Date.self) {
+            self = CruiseDay(instant, calendar: .current)
+            return
+        }
+        let text = try value.decode(String.self)
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else {
+            throw DecodingError.dataCorruptedError(in: value, debugDescription: "Не день: \(text)")
+        }
+        (year, month, day) = (parts[0], parts[1], parts[2])
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var value = encoder.singleValueContainer()
+        try value.encode(String(format: "%04d-%02d-%02d", year, month, day))
+    }
+
+    /// Григорианский независимо от настроек телефона: при еврейском или
+    /// исламском календаре сохранённые числа значили бы другой день.
+    private static func gregorian(_ calendar: Calendar) -> Calendar {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return gregorian
+    }
+}
+
 /// Всё, что режим помнит между запусками.
 nonisolated struct CruiseState: Codable, Equatable, Sendable {
-    /// Сутки, когда режим шёл. Оба конца — начала суток и входят в период.
+    /// Сутки, когда режим шёл. Оба конца входят в период.
     struct Period: Codable, Equatable, Sendable {
-        let start: Date
-        var end: Date?
+        let startDay: CruiseDay
+        var endDay: CruiseDay?
+
+        private enum CodingKeys: String, CodingKey {
+            case startDay = "start"
+            case endDay = "end"
+        }
+
+        init(start: Date, end: Date? = nil, calendar: Calendar = .current) {
+            startDay = CruiseDay(start, calendar: calendar)
+            endDay = end.map { CruiseDay($0, calendar: calendar) }
+        }
+
+        /// Начала крайних суток в нынешнем поясе.
+        var start: Date { startDay.date(in: .current) }
+        var end: Date? {
+            get { endDay?.date(in: .current) }
+            set { endDay = newValue.map { CruiseDay($0, calendar: .current) } }
+        }
     }
 
     /// Вес, от которого меряется коридор, и поддержание, к которому он
@@ -50,9 +124,9 @@ nonisolated struct CruiseState: Codable, Equatable, Sendable {
 
     /// Был ли это день режима. Незакрытый период доходит до сегодня.
     func contains(_ day: Date, today: Date, calendar: Calendar) -> Bool {
-        let day = calendar.startOfDay(for: day)
-        let today = calendar.startOfDay(for: today)
-        return periods.contains { day >= $0.start && day <= ($0.end ?? today) }
+        let day = CruiseDay(day, calendar: calendar)
+        let today = CruiseDay(today, calendar: calendar)
+        return periods.contains { day >= $0.startDay && day <= ($0.endDay ?? today) }
     }
 
     static let key = "cruise_state"

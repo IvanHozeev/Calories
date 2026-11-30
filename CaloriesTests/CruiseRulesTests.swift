@@ -89,3 +89,51 @@ import Foundation
         #expect(CruiseRules.direction(kg: 82.1, anchor: 82.4) == .below(0.3))
     }
 }
+
+/// Дни режима — календарные: перелёт не должен сдвигать первый и последний.
+@Suite struct CruiseDayTests {
+    private func calendar(_ zone: String) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: zone)!
+        return calendar
+    }
+    private func date(_ day: Int, in calendar: Calendar) -> Date {
+        calendar.date(from: DateComponents(year: 2027, month: 3, day: day))!
+    }
+
+    @Test(arguments: [("Europe/Moscow", "America/Los_Angeles"),
+                      ("America/Los_Angeles", "Europe/Moscow")])
+    func daysSurviveATimeZoneChange(zones: (home: String, away: String)) {
+        let home = calendar(zones.home)
+        let away = calendar(zones.away)
+        var state = CruiseState()
+        state.periods = [.init(start: date(10, in: home), end: date(12, in: home), calendar: home)]
+        let today = date(20, in: away)
+        let inside = (8...14).filter {
+            state.contains(date($0, in: away), today: today, calendar: away)
+        }
+        #expect(inside == [10, 11, 12])
+    }
+
+    @Test func periodsAreStoredAsDates() throws {
+        let home = calendar("Europe/Moscow")
+        var state = CruiseState()
+        state.periods = [.init(start: date(10, in: home), end: date(12, in: home), calendar: home)]
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as! [String: Any]
+        let period = (json["periods"] as! [[String: Any]])[0]
+        #expect(period["start"] as? String == "2027-03-10")
+        #expect(period["end"] as? String == "2027-03-12")
+    }
+
+    /// Режим, включённый сборкой, которая писала моменты времени, не пропадает.
+    @Test func periodsStoredAsInstantsStillLoad() throws {
+        let calendar = Calendar.current
+        let start = date(10, in: calendar)
+        let json = #"{"periods":[{"start":\#(start.timeIntervalSinceReferenceDate)}]}"#
+        let state = try JSONDecoder().decode(CruiseState.self, from: Data(json.utf8))
+        #expect(state.isActive)
+        #expect(state.contains(start, today: start, calendar: calendar))
+        #expect(!state.contains(date(9, in: calendar), today: start, calendar: calendar))
+    }
+}
+

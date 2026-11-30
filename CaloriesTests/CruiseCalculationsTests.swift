@@ -61,6 +61,28 @@ struct CruiseCalculationsTests {
         #expect(store.smoothedTDEE == frozen)
         #expect(store.computeAdaptiveTDEE() == nil)
     }
+    /// Замерший расход остаётся измеренным и на экранах: иначе профиль
+    /// показывал бы формулу, а норма считалась бы по факту.
+    @Test func frozenExpenditureStillReadsAsMeasured() {
+        for d in 1...14 { eat(2500, d) }
+        weigh(80, [20, 12, 9, 6, 3, 0]); #expect(store.startCruise())
+        #expect(store.hasMeasuredExpenditure)
+        #expect(store.stallInput().usesMeasuredTDEE)
+        // Режим кончился вчера, свежей недели записей ещё нет.
+        cruise(from: 12, to: 1)
+        #expect(store.computeAdaptiveTDEE() == nil)
+        #expect(store.hasMeasuredExpenditure)
+        #expect(store.stallInput().usesMeasuredTDEE)
+    }
+    /// Без круиз-контроля всё как было: нет свежей оценки — нет и «по факту».
+    @Test func withoutTheCruiseAnOldEstimateIsNotCalledMeasured() {
+        for d in 1...14 { eat(2500, d) }
+        weigh(80, [20, 12, 9, 6, 3, 0])
+        #expect(store.hasMeasuredExpenditure)
+        for entry in store.weightEntries { store.deleteWeight(entry) }
+        #expect(store.smoothedTDEE != nil)
+        #expect(!store.hasMeasuredExpenditure)
+    }
     @Test func expenditureRestartsAfterTheCruise() {
         for d in 3...20 { eat(2500, d) }
         cruise(from: 2, to: 1)

@@ -75113,6 +75113,53 @@
           }
         }
       }
+    },
+    "Расход замер на последнем значении по факту: %lld ккал в день. Пересчитается, когда снова наберётся неделя записей." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ثُبّت الإنفاق عند آخر قيمة مقاسة: %lld سعرة في اليوم. سيُعاد حسابه عندما يتوفر أسبوع من التسجيلات من جديد."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Verbrauch bleibt beim zuletzt gemessenen Wert: %lld kcal pro Tag. Er wird neu berechnet, sobald wieder eine Woche an Einträgen vorliegt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expenditure is frozen at the last measured value: %lld kcal a day. It will be recalculated once there is a week of entries again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El gasto quedó fijado en el último valor medido: %lld kcal al día. Se recalculará cuando vuelva a haber una semana de registros."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dépense reste figée à la dernière valeur mesurée : %lld kcal par jour. Elle sera recalculée dès qu’il y aura de nouveau une semaine de saisies."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ההוצאה נשארה בערך האחרון שנמדד: %lld קק״ל ביום. היא תחושב מחדש כשיצטבר שוב שבוע של רישומים."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O gasto ficou fixado no último valor medido: %lld kcal por dia. Será recalculado quando houver novamente uma semana de registros."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

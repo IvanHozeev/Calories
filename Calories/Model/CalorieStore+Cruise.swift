@@ -33,6 +33,18 @@ extension CalorieStore {
         return entriesByDay[Calendar.current.startOfDay(for: date)] ?? []
     }
 
+    /// Измерен ли расход: есть свежая оценка — или круиз-контроль оставил
+    /// замершую. Без второго профиль в режиме и неделю после него показывал бы
+    /// формулу, хотя норма считается от замершего значения.
+    var hasMeasuredExpenditure: Bool {
+        if adaptiveTDEE != nil { return true }
+        guard smoothedTDEE != nil, let period = cruise.periods.last else { return false }
+        guard let end = period.end else { return true }
+        // Две недели — окно оценки: если и за них она не набралась, дело уже
+        // не в режиме.
+        return CruiseRules.days(from: end, to: Date(), .current) <= CruiseRules.windowDays
+    }
+
     // MARK: - Включение и выключение
 
     func cruiseBlocker(now: Date = Date()) -> CruiseBlocker? {

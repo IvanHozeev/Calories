@@ -61,6 +61,9 @@ struct ContentView: View {
     /// Экран на виду. Лист о возврате подсчёта показываем только тогда: из
     /// скрытой вкладки он не откроется.
     @State private var isOnScreen = false
+    /// Сообщение, которое показывает лист: копия, потому что прочитанным оно
+    /// отмечается сразу, как лист появился.
+    @State private var shownCruiseExit: CruiseState.Exit?
     /// Поверх «Сегодня» что-то открыто.
     private var isCovered: Bool {
         todaySheet != nil || showingAdd || appendingTo != nil || showingMeasurements
@@ -95,7 +98,8 @@ struct ContentView: View {
     /// Сообщение о возврате подсчёта — когда экран на виду и поверх ничего
     /// нет; иначе после того, как закроется открытое.
     private func presentCruiseExitIfNeeded() {
-        guard isOnScreen, !isCovered, store.cruise.pendingExit != nil else { return }
+        guard isOnScreen, !isCovered, let exit = store.cruise.pendingExit else { return }
+        shownCruiseExit = exit
         todaySheet = .cruiseExit
     }
 
@@ -480,13 +484,16 @@ struct ContentView: View {
                     }
                     .presentationDetents([.medium])
                 case .cruiseExit:
-                    if let exit = store.cruise.pendingExit {
+                    if let exit = shownCruiseExit {
                         CruiseExitSheet(exit: exit,
                                         anchorKg: store.cruise.anchor?.weightKg,
                                         points: store.cruiseRecentWeights,
                                         imperial: useImperial) { todaySheet = nil }
-                            // Смахнули или нажали — сообщение прочитано.
-                            .onDisappear { store.acknowledgeCruiseExit() }
+                            // Прочитанным — как только лист на экране. Отметка
+                            // при закрытии опаздывала: о закрытии лист узнаёт
+                            // раньше, чем исчезает его содержимое, и поверх
+                            // «Сегодня» открывался пустой лист.
+                            .onAppear { store.acknowledgeCruiseExit() }
                     }
                 }
             }

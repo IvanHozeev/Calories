@@ -219,7 +219,7 @@ struct ProfileView: View {
     }
 
     /// Считаем ли норму от измеренного расхода.
-    private var usesFact: Bool { store.usesMeasuredExpenditure && store.adaptiveTDEE != nil }
+    private var usesFact: Bool { store.usesMeasuredExpenditure && store.hasMeasuredExpenditure }
 
     /// Строка значения: подпись слева, число справа, «i» — объяснение листом.
     ///
@@ -301,7 +301,7 @@ private struct CalculationBasisSheet: View {
     /// Множитель активности спрашиваем, только пока расход считается по
     /// формуле: измеренный расход уже знает и работу, и зал.
     private var showsActivityPicker: Bool {
-        !(store.usesMeasuredExpenditure && store.adaptiveTDEE != nil)
+        !(store.usesMeasuredExpenditure && store.hasMeasuredExpenditure)
     }
 
     var body: some View {
@@ -312,7 +312,7 @@ private struct CalculationBasisSheet: View {
                                          set: { store.usesAdaptiveTDEE = $0 })) {
                         Text("Считать по факту")
                     }
-                    .disabled(store.adaptiveTDEE == nil || !store.isPremium)
+                    .disabled(!store.hasMeasuredExpenditure || !store.isPremium)
                     .accessibilityIdentifier("useAdaptiveTDEE")
                 } footer: {
                     if !store.isPremium {
@@ -325,6 +325,9 @@ private struct CalculationBasisSheet: View {
                              + String(format: String(localized: "Отсюда и число: съедено в среднем %1$lld ккал в день, вес по тренду %2$@ кг в неделю. Формула этого не видит — она не знает ни твоей работы, ни адаптации к дефициту."),
                                       Int(fact.meanIntake.rounded()),
                                       String(format: "%+.2f", fact.weeklyRateKg)))
+                    } else if store.hasMeasuredExpenditure, let frozen = store.smoothedTDEE {
+                        Text(verbatim: String(format: String(localized: "Расход замер на последнем значении по факту: %lld ккал в день. Пересчитается, когда снова наберётся неделя записей."),
+                                              Int(frozen.rounded())))
                     } else {
                         Text("Пока по формуле. Расход по факту — после двух недель записей.")
                     }

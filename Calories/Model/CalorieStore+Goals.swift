@@ -898,7 +898,7 @@ extension CalorieStore {
 
         input.formulaTDEE = profile?.tdee
         input.measuredTDEE = smoothedTDEE ?? adaptiveTDEE?.tdee
-        input.usesMeasuredTDEE = usesMeasuredExpenditure && adaptiveTDEE != nil
+        input.usesMeasuredTDEE = usesMeasuredExpenditure && hasMeasuredExpenditure
         return input
     }
 

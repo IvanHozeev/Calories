@@ -678,8 +678,13 @@ final class CaloriesUITests: XCTestCase {
         let close = app.buttons["cruiseExitClose"]
         XCTAssertTrue(close.waitForExistence(timeout: 10), "Нет сообщения о возврате подсчёта")
         close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5), "Сообщение не закрылось")
+        // Лист не должен показаться второй раз — ни пустым, ни тем же самым.
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(close.exists, "Сообщение показалось снова")
         let ring = app.descendants(matching: .any).matching(identifier: "addFromRing").firstMatch
         XCTAssertTrue(ring.waitForExistence(timeout: 10), "Кольцо калорий не вернулось")
+        XCTAssertTrue(ring.isHittable, "Поверх «Сегодня» остался лист")
     }
 
     /// Без четырёх взвешиваний режим не включить: переключатель серый, а в

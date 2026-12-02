@@ -155,7 +155,7 @@ final class CaloriesUITests: XCTestCase {
     /// исключены: ищем саму строку.
     func foodRow(_ name: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS[c] %@ AND NOT (identifier IN {'removeFromMeal', 'quickSave', 'fridgeAdd'})",
+            .matching(NSPredicate(format: "label CONTAINS[c] %@ AND NOT (identifier IN {'removeFromMeal', 'fridgeAdd'})",
                                   name)).firstMatch
     }
 
@@ -1105,7 +1105,7 @@ final class CaloriesUITests: XCTestCase {
     }
 
     /// Правка позиции в собранном приёме: по нажатию на строку, и после
-    /// «Готово» экран возвращается к приёму, а не в пустоту.
+    /// «Добавить» экран возвращается к приёму, а не в пустоту.
     ///
     /// Был чёрный экран с одной стрелкой назад: правка подменяла элемент
     /// целиком, у нового элемента был новый идентификатор, и открытый по
@@ -1135,7 +1135,63 @@ final class CaloriesUITests: XCTestCase {
 
         // Вернулись к приёму пищи, а не в пустоту: кнопка сохранения на месте.
         XCTAssertTrue(app.buttons["saveMeal"].waitForExistence(timeout: 5),
-                      "После «Готово» экран приёма пищи не вернулся")
+                      "После «Добавить» экран приёма пищи не вернулся")
+    }
+
+    /// Кольцо и остаток стоят в шапке с самого начала, а подпись «После этого
+    /// приёма» добавляется с первым продуктом: в списке её больше нет, и поиск
+    /// её не прячет.
+    @MainActor
+    func testMealImpactLivesInTheToolbar() {
+        let app = launchApp()
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
+        openAddEntry(in: app)
+
+        let impact = app.descendants(matching: .any)["mealImpactBar"]
+        let bare = app.descendants(matching: .any)["mealImpactBarBare"]
+        XCTAssertTrue(bare.waitForExistence(timeout: 5), "Пока в приёме пусто, кольцо и остаток уже должны стоять в шапке")
+        XCTAssertFalse(impact.exists, "Подпись «После этого приёма» не должна быть, пока в приёме пусто")
+
+        let search = revealSearchField(in: app)
+        search.tap()
+        search.typeText("Beef")
+        let row = foodRow("Beef", in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Поиск не нашёл продукт")
+        row.tap()
+        XCTAssertTrue(app.buttons["saveMeal"].waitForExistence(timeout: 5) || impact.waitForExistence(timeout: 5))
+        XCTAssertTrue(impact.waitForExistence(timeout: 5),
+                      "После добавления в шапке нет «После этого приёма» — и при открытом поиске тоже")
+        XCTAssertFalse(bare.exists, "Кольцо без подписи осталось рядом с кольцом с подписью")
+    }
+
+    /// Шапка называет приём, который записывается, а не «Приём пищи»; пока
+    /// ищут — кнопок справа нет, шапка остаётся итогу.
+    @MainActor
+    func testMealTitleNamesThePeriodAndHidesButtonsWhileSearching() {
+        let app = launchApp()
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
+        openAddEntry(in: app)
+
+        let close = app.descendants(matching: .any).matching(identifier: "closeMealSheet").firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        let names = ["Breakfast", "Second breakfast", "Lunch", "Afternoon snack",
+                     "Dinner", "Second dinner", "Snack"]
+        XCTAssertTrue(names.contains { app.navigationBars[$0].exists },
+                      "В шапке нет названия приёма по времени")
+        XCTAssertFalse(app.navigationBars["Meal"].exists, "Осталось общее «Приём пищи»")
+
+        let search = revealSearchField(in: app)
+        search.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        // Кнопки прозрачны, а не убраны (пустой пункт тулбара роняет лист), и
+        // в дереве системного тулбара они могут остаться, — поэтому смотрим не на
+        // наличие, а на то, что нажатие в то место ничего не закрывает.
+        if close.exists {
+            close.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.keyboards.firstMatch.exists,
+                      "Пока ищут, нажатие на место крестика закрыло лист — кнопки справа должны быть скрыты")
     }
 
     /// Поиск идёт сразу по всему: недавнее, свои продукты, блюда и база.
@@ -1225,9 +1281,10 @@ final class CaloriesUITests: XCTestCase {
                       "«−» должна убирать продукт из приёма")
     }
 
-    /// Галочка у строки записывает продукт в дневник сразу и закрывает лист.
+    /// Галочки «записать сразу» у строки нет: тап кладёт в приём, а сохраняет
+    /// приём одна кнопка.
     @MainActor
-    func testTheCheckmarkSavesAFoodStraightAway() {
+    func testFoodRowsHaveNoCheckmark() {
         let app = launchApp()
         XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
         openAddEntry(in: app)
@@ -1237,14 +1294,44 @@ final class CaloriesUITests: XCTestCase {
         search.tap()
         search.typeText("Spinach")
 
-        let save = app.buttons.matching(identifier: "quickSave").firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: 8), "У строки нет галочки «записать»")
-        save.tap()
+        XCTAssertTrue(foodRow("Spinach", in: app).waitForExistence(timeout: 8), "Продукт не нашёлся")
+        XCTAssertFalse(app.buttons.matching(identifier: "quickSave").firstMatch.exists,
+                       "У строки осталась галочка «записать»")
+    }
 
-        // Лист закрылся, а не повис с черновиком.
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 8))
-        XCTAssertFalse(app.buttons["saveMeal"].waitForExistence(timeout: 2),
-                       "Галочка не должна оставлять черновик приёма")
+    /// Вес выбирают прямо в строке: продукт ложится в приём с ним, а повторный
+    /// выбор меняет вес той же позиции, а не добавляет вторую.
+    @MainActor
+    func testTheRowPortionMenuAddsAndChangesTheWeight() {
+        let app = launchApp()
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
+        openAddEntry(in: app)
+
+        let search = revealSearchField(in: app)
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "Не показалась строка поиска")
+        search.tap()
+        search.typeText("Spinach")
+
+        let capsule = app.buttons.matching(identifier: "portionMenu").firstMatch
+        XCTAssertTrue(capsule.waitForExistence(timeout: 8), "У строки нет капсулы веса")
+        capsule.tap()
+        let twoHundred = app.buttons["200 g"].firstMatch
+        XCTAssertTrue(twoHundred.waitForExistence(timeout: 5), "Меню весов не открылось")
+        twoHundred.tap()
+
+        XCTAssertTrue(app.buttons["saveMeal"].waitForExistence(timeout: 5), "Продукт не лёг в приём")
+        let minus = app.buttons.matching(identifier: "removeFromMeal")
+        search.tap()
+        search.typeText("Spinach")
+        XCTAssertTrue(minus.firstMatch.waitForExistence(timeout: 8), "У добавленной строки нет «−»")
+        XCTAssertEqual(capsule.label, "200 g", "Строка показывает не тот вес, что в приёме")
+
+        capsule.tap()
+        let fifty = app.buttons["50 g"].firstMatch
+        XCTAssertTrue(fifty.waitForExistence(timeout: 5), "Меню весов не открылось второй раз")
+        fifty.tap()
+        XCTAssertEqual(capsule.label, "50 g", "Вес позиции не изменился")
+        XCTAssertEqual(minus.count, 1, "Вместо замены веса добавилась вторая позиция")
     }
 
     /// Дата и время приёма стоят в тулбаре, на месте прежнего выбора источника.
@@ -1515,7 +1602,7 @@ final class CaloriesUITests: XCTestCase {
         let ring = app.descendants(matching: .any)["addFromRing"].firstMatch
         XCTAssertTrue(ring.waitForExistence(timeout: 5), "Кольцо не нашлось")
         ring.tap()
-        XCTAssertTrue(app.navigationBars["Meal"].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.buttons["closeMealSheet"].waitForExistence(timeout: 5),
                       "Нажатие на кольцо должно открывать приём пищи")
     }
 }

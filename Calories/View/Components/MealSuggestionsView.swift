@@ -123,11 +123,13 @@ struct MealSuggestionsView: View {
 
     /// Кладёт в черновик то, что обычно идёт вместе.
     private func addUsual(_ item: UsualMeal.Suggestion, times factor: Double = 1) {
-        draftItems.append(contentsOf: item.parts.map { $0.times(factor) }.map {
-            MealItem(name: $0.name, calories: $0.calories,
-                     macros: Macros(protein: $0.protein, fat: $0.fat, carbs: $0.carbs),
-                     grams: $0.grams, pieces: $0.pieces)
-        })
+        withAnimation(.snappy) {
+            draftItems.append(contentsOf: item.parts.map { $0.times(factor) }.map {
+                MealItem(name: $0.name, calories: $0.calories,
+                         macros: Macros(protein: $0.protein, fat: $0.fat, carbs: $0.carbs),
+                         grams: $0.grams, pieces: $0.pieces)
+            })
+        }
         onScrollToTop()
     }
 

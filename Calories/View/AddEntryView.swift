@@ -80,6 +80,14 @@ struct AddEntryView: View {
     private enum DraftSource {
         case food(FoodItem, savable: Bool)
         case dish(Dish)
+
+        /// Как источник называется в журнале поиска.
+        var logName: String {
+            switch self {
+            case .food: return "food"
+            case .dish: return "dish"
+            }
+        }
     }
 
 
@@ -328,20 +336,18 @@ struct AddEntryView: View {
     /// Если в запросе были граммы — показываем их с пересчитанными калориями и
     /// макросами. Иначе — порция по умолчанию блюда.
     private func quickDishRow(_ match: DishMatch) -> some View {
-        let grams = match.requestedGrams ?? match.dish.servingGrams
-        let totalGrams = match.dish.totalGrams
-        let factor = totalGrams > 0 ? grams / totalGrams : 0
+        let shown = draftItem(named: match.dish.name)
+            ?? Self.item(for: match.dish, grams: match.requestedGrams ?? match.dish.servingGrams)
+        let grams = shown.grams ?? match.dish.servingGrams
         return FoodRow(
             name: match.dish.name,
-            calories: Int((Double(match.dish.totalCalories) * factor).rounded()),
-            caloriesPer100g: totalGrams > 0 ? match.dish.caloriesPer100g : nil,
-            portion: String(format: "%.0f г", grams),
-            macros: Macros(
-                protein: match.dish.totalMacros.protein * factor,
-                fat: match.dish.totalMacros.fat * factor,
-                carbs: match.dish.totalMacros.carbs * factor
-            ),
-            micros: store.notableMicronutrients(forFoodNamed: match.dish.name, grams: grams)
+            calories: shown.calories,
+            caloriesPer100g: match.dish.totalGrams > 0 ? match.dish.caloriesPer100g : nil,
+            portion: "",
+            macros: shown.macros,
+            micros: store.notableMicronutrients(forFoodNamed: match.dish.name, grams: grams),
+            remove: removal(of: match.dish.name),
+            portionMenu: portionMenu(for: match.dish, shown: shown)
         )
     }
 
@@ -364,7 +370,10 @@ struct AddEntryView: View {
                       macros: Macros(protein: $0.protein, fat: $0.fat, carbs: $0.carbs),
                       grams: $0.grams,
                       traits: store.foodNamed($0.name)?.traits ?? [])
-            }
+            },
+            // Калории под названием, вес справа — как в «Недавнем» и в приёме.
+            // Только когда вес один: перечень из нескольких не уместится справа.
+            portionOnTrailing: portions.count <= 1
         )
     }
 
@@ -387,7 +396,7 @@ struct AddEntryView: View {
             ),
             grams: grams
         )
-        draftItems.append(item)
+        appendToDraft([item])
         draftSources[item.id] = .dish(match.dish)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         scrollToTopTicket += 1
@@ -400,7 +409,7 @@ struct AddEntryView: View {
     /// Добавить недавнюю запись дневника в черновик — один тап.
     private func addQuickMeal(_ entry: FoodEntry) {
         logChoice(entry.name, source: "meal")
-        draftItems.append(contentsOf: entry.components.map {
+        appendToDraft(entry.components.map {
             MealItem(name: $0.name, calories: $0.calories,
                      macros: Macros(protein: $0.protein, fat: $0.fat, carbs: $0.carbs),
                      grams: $0.grams, pieces: $0.pieces)
@@ -447,7 +456,7 @@ struct AddEntryView: View {
     /// Запрошенные граммы применяются к частям приёма по совпадению имён.
     private func addQuickUsualMeal(_ match: UsualMatch) {
         logChoice(partsName(match.usual), source: "usual")
-        draftItems.append(contentsOf: scaledParts(for: match))
+        appendToDraft(scaledParts(for: match))
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
         // Весь приём добавлен разом — фраза закончена, чистим поиск и скроллим к черновику.
@@ -459,22 +468,24 @@ struct AddEntryView: View {
     }
 
     private func quickAddRow(_ add: QuickAdd) -> some View {
-        let factor = add.grams / 100
-        let calories = Int((Double(add.food.caloriesPer100g) * factor).rounded())
+        let shown = draftItem(named: add.food.name)
+            ?? Self.item(for: add.food, amount: add.food.isPerUnit ? 1 : add.grams)
         return FoodRow(
             name: add.food.name,
-            calories: calories,
-            caloriesPer100g: add.food.caloriesPer100g,
-            portion: String(format: "%.0f \(String(localized: "г"))", add.grams),
-            macros: add.food.macrosPer100g.portion(grams: add.grams),
-            micros: store.notableMicronutrients(forFoodNamed: add.food.name,
-                                                grams: add.grams),
+            calories: shown.calories,
+            caloriesPer100g: add.food.isPerUnit ? nil : add.food.caloriesPer100g,
+            portion: "",
+            macros: shown.macros,
+            micros: shown.grams.map {
+                store.notableMicronutrients(forFoodNamed: add.food.name, grams: $0)
+            } ?? [],
             offersVitamins: store.foodsOfferedVitamins.contains(add.food.id),
             traits: add.food.traits,
             // Приём при поиске лежит под результатами, поэтому добавленное видно
             // прямо в строке; «−» убирает его обратно.
             remove: removal(of: add.food.name, query: add.queryName),
-            addsToMeal: true
+            portionMenu: portionMenu(for: add.food, shown: shown,
+                                     source: .food(add.food, savable: false))
         )
     }
 
@@ -499,7 +510,7 @@ struct AddEntryView: View {
             macros: add.food.macrosPer100g.portion(grams: add.grams),
             grams: add.grams
         )
-        draftItems.append(item)
+        appendToDraft([item])
         draftSources[item.id] = .food(add.food, savable: false)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
@@ -532,15 +543,10 @@ struct AddEntryView: View {
 
     /// Добавить всё из «Как обычно» в черновик.
     private func addUsualMeal(_ usual: UsualMeal.Suggestion, times factor: Double = 1) {
-        for part in usual.parts.map({ $0.times(factor) }) {
-            draftItems.append(MealItem(
-                name: part.name,
-                calories: part.calories,
-                macros: part.macros,
-                grams: part.grams,
-                pieces: part.pieces
-            ))
-        }
+        appendToDraft(usual.parts.map { $0.times(factor) }.map {
+            MealItem(name: $0.name, calories: $0.calories, macros: $0.macros,
+                     grams: $0.grams, pieces: $0.pieces)
+        })
         showingUsualMeal = false
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         scrollToTopTicket += 1
@@ -632,13 +638,12 @@ struct AddEntryView: View {
                     browseSections
                     draftSection
                 } else {
-                    impactSection
                     draftSection
                     browseSections
                 }
             }
             .onChange(of: scrollToTopTicket) { _, _ in
-                scroll.scrollTo(Self.draftAnchor, anchor: .top)
+                withAnimation(.snappy) { scroll.scrollTo(Self.draftAnchor, anchor: .top) }
             }
             // Первое добавление в приём — наверх: карточка дня и состав только что
             // появились, и из середины списка их не видно. Со следующего тика: в этот
@@ -687,7 +692,20 @@ struct AddEntryView: View {
             .toolbar { whenToolbar }
             // Справа — время и крестик одной капсулой, она шире двух кнопок:
             // при резерве на две система сворачивала её в меню «…».
-            .topBarTitle(String(localized: "Приём пищи"), trailingButtons: 3)
+            //
+            // Между названием и кнопками — «После этого приёма»: так карточка
+            // дня видна и при поиске, и не занимает первую строку списка.
+            //
+            // Название — приём, который записывается: «Обед», «Ужин». По
+            // времени, как и подпись кнопки «Сохранить»: сдвинул часы — и
+            // название сменилось вместе с ней.
+            .topBarTitle(String(localized: String.LocalizationValue(MealPeriod.period(for: selectedDate).rawValue)),
+                         trailingRoom: 124,
+                         hidesTitle: searchFocused) {
+                if let toolbarImpact {
+                    MealImpactBar(impact: toolbarImpact, showsCaption: !draftItems.isEmpty)
+                }
+            }
             // Лист закрывался смахиванием, и набранный приём пропадал молча:
             // жест не отличить от случайного. Пока в приёме есть набранное,
             // смахнуть лист нельзя — выйти можно «Сохранить» или «Отмена».
@@ -699,7 +717,7 @@ struct AddEntryView: View {
             }
             .sheet(isPresented: $showingScanner) {
                 BarcodeScannerSheet(store: store) { item in
-                    draftItems.append(item)
+                    appendToDraft([item])
                 }
                 .presentationDetents([.medium])
             }
@@ -782,7 +800,13 @@ struct AddEntryView: View {
             // пункт тулбара в один, и ни время, ни крестик не находились
             // по имени.
             .accessibilityElement(children: .contain)
+            // Пока ищут, кнопок справа нет: шапка остаётся одному итогу.
+            // Не убраны, а прозрачны: пустой пункт тулбара на iOS 26.5 роняет лист.
+            .opacity(searchFocused ? 0 : 1)
+            .disabled(searchFocused)
+            .accessibilityHidden(searchFocused)
         }
+        .sharedBackground(hidden: searchFocused)
     }
 
     /// Закрыть лист: крестик справа от времени.
@@ -899,22 +923,12 @@ struct AddEntryView: View {
         return MealImpact(day: base.day, thisCalories: draftTotalCalories, thisMacros: draftTotalMacros)
     }
 
-    @ViewBuilder
-    private var impactSection: some View {
-        if let mealImpact {
-            Section {
-                MealImpactCard(impact: mealImpact)
-                    // Здесь без движения, как и весь этот экран: карточка меняется
-                    // вместе с составом.
-                    .transaction { $0.animation = nil }
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            // Карточка дня и состав — одно целое: обычный отступ секций разносил
-            // их на пол-ладони.
-            .listSectionSpacing(8)
-            .id(Self.draftAnchor)
-        }
+    /// То же для шапки, но и при пустом приёме: кольцо и остаток дня стоят на
+    /// месте с первой секунды, а набранное лишь сдвигает их и добавляет подпись.
+    /// От `mealImpact` отдельно: цвет кнопки сохранения считается только по набранному.
+    private var toolbarImpact: MealImpact? {
+        guard let base = impactBase() else { return nil }
+        return MealImpact(day: base.day, thisCalories: draftTotalCalories, thisMacros: draftTotalMacros)
     }
 
     @ViewBuilder
@@ -927,12 +941,10 @@ struct AddEntryView: View {
                 if let hint = recipeHint {
                     RecipeHintRow(match: hint,
                                   missing: RecipeHint.missing(from: hint.dish, draft: draftItems.map(\.name)).map(\.foodName)) {
-                        for part in RecipeHint.missing(from: hint.dish, draft: draftItems.map(\.name)) {
-                            draftItems.append(MealItem(name: part.foodName,
-                                                       calories: part.calories,
-                                                       macros: part.macros,
-                                                       grams: part.grams))
-                        }
+                        appendToDraft(RecipeHint.missing(from: hint.dish, draft: draftItems.map(\.name)).map {
+                            MealItem(name: $0.foodName, calories: $0.calories,
+                                     macros: $0.macros, grams: $0.grams)
+                        })
                     }
                 }
                 ForEach(draftItems) { item in
@@ -941,7 +953,9 @@ struct AddEntryView: View {
                         calories: item.calories,
                         portion: PortionLabel.text(grams: item.grams, pieces: item.pieces)
                             ?? String(localized: "порция"),
-                        macros: item.macros
+                        macros: item.macros,
+                        // Как и в списке выбора: калории под названием, вес справа.
+                        portionOnTrailing: true
                     )
                     // Правка — по нажатию на строку, как везде в приложении.
                     // За свайпом её не искали: человек видит неверный вес и
@@ -987,8 +1001,8 @@ struct AddEntryView: View {
                         .foregroundStyle(.primary)
                 }
             }
-            // Наверх прокручивают к карточке дня, а когда её нет — к самому приёму.
-            .id(mealImpact == nil || isSearching ? Self.draftAnchor : "draftItems")
+            // Наверх прокручивают к самому приёму: карточка дня переехала в шапку.
+            .id(Self.draftAnchor)
         }
     }
 
@@ -1031,7 +1045,7 @@ struct AddEntryView: View {
             MealSuggestionsView(store: store,
                                 draftItems: $draftItems,
                                 onAdd: { items in
-                                    draftItems.append(contentsOf: items)
+                                    appendToDraft(items)
                                     scrollToTopTicket += 1
                                 },
                                 onAddPair: { pair in
@@ -1172,7 +1186,7 @@ struct AddEntryView: View {
         let itemID = target.itemID
         if let item = draftItems.first(where: { $0.id == itemID }) {
             if case .dish(let dish) = draftSources[itemID], let grams = item.grams {
-                DishQuantityView(dish: dish, grams: grams, addTitle: "Готово",
+                DishQuantityView(dish: dish, grams: grams, addTitle: "Добавить",
                                  onAddAndSave: { edited in
                                      apply(edited, to: itemID)
                                      saveDraft()
@@ -1186,7 +1200,7 @@ struct AddEntryView: View {
                 }
             } else if let amount = item.pieces.map({ $0 * 100 }) ?? item.grams, amount > 0 {
                 FoodQuantityView(food: per100g(item, grams: amount, perUnit: item.pieces != nil), grams: amount,
-                                 addTitle: "Готово",
+                                 addTitle: "Добавить",
                                  onSave: saveAction(for: itemID),
                                  onAddAndSave: { edited in
                                      apply(edited, to: itemID)
@@ -1281,6 +1295,13 @@ struct AddEntryView: View {
 
     // MARK: - Добавить в приём одним касанием
 
+    /// Всё, что ложится в приём, ложится с движением: без него состав появлялся
+    /// рывком, и было не видно, что тап сработал. Поиск и списки неподвижны —
+    /// анимируется только эта запись в черновик.
+    private func appendToDraft(_ items: [MealItem]) {
+        withAnimation(.snappy) { draftItems.append(contentsOf: items) }
+    }
+
     /// Тап по строке кладёт её в приём с той порцией, что в строке. Вес правят потом,
     /// нажав на позицию уже в приёме.
     ///
@@ -1288,7 +1309,7 @@ struct AddEntryView: View {
     /// одинаковые строки.
     private func add(_ item: MealItem, source: DraftSource?) {
         if !draftItems.contains(where: { $0.name == item.name }) {
-            draftItems.append(item)
+            appendToDraft([item])
             draftSources[item.id] = source
         }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -1404,44 +1425,27 @@ struct AddEntryView: View {
     /// Своя порция показывает калории той тарелки, которую человек на самом
     /// деле положит, и открывает экран порции уже с ней.
     private func foodRow(_ food: FoodItem) -> some View {
-        // Продукт «на штуку» — одна штука: граммов у него нет, и привычная
-        // порция в граммах к нему не относится.
-        let usual = food.isPerUnit ? nil : usualGrams(food)
-        let grams = usual ?? (food.defaultGrams > 0 ? food.defaultGrams : 100)
-        let kcal = Int((Double(food.caloriesPer100g) * grams / 100).rounded())
-        let weight = food.isPerUnit ? (PortionLabel.text(grams: nil, pieces: 1) ?? "")
-                                    : "\(Int(grams)) \(String(localized: "г"))"
+        // Лежащее в приёме показывает свой вес там, остальное — тот, с которым
+        // ляжет по тапу.
+        let shown = draftItem(named: food.name)
+            ?? Self.quickItem(for: food, usualGrams: usualGrams(food))
         return FoodRow(
             name: food.name,
-            calories: kcal,
+            calories: shown.calories,
             // Плотность на 100 г у продукта «на штуку» неизвестна: его число —
             // на штуку, и по нему строка изобразила бы плотность, которой нет.
             caloriesPer100g: food.isPerUnit ? nil : food.caloriesPer100g,
-            portion: usual == nil ? weight : String(format: String(localized: "обычно %@"), weight),
-            macros: food.macrosPer100g.portion(grams: grams),
-            micros: store.notableMicronutrients(forFoodNamed: food.name, grams: grams),
+            portion: "",
+            macros: shown.macros,
+            micros: shown.grams.map {
+                store.notableMicronutrients(forFoodNamed: food.name, grams: $0)
+            } ?? [],
             offersVitamins: store.foodsOfferedVitamins.contains(food.id),
             traits: food.traits,
             remove: removal(of: food.name),
-            quickSave: { saveNow(food) },
-            addsToMeal: true
+            portionMenu: portionMenu(for: food, shown: shown,
+                                     source: .food(food, savable: true))
         )
-    }
-
-    /// Галочка в строке: записать продукт в дневник сразу, с той порцией, что
-    /// стоит в строке, — без экрана порции и без черновика приёма. Уже
-    /// набранное в приёме не трогаем: записывается только этот продукт.
-    private func saveNow(_ food: FoodItem) {
-        let item = Self.quickItem(for: food, usualGrams: usualGrams(food))
-        logChoice(food.name, source: "food", grams: item.grams)
-        let component = EntryComponent(name: item.name, calories: item.calories, macros: item.macros,
-                                       grams: item.grams, pieces: item.pieces)
-        store.add(name: item.name, calories: item.calories, macros: item.macros,
-                  grams: item.grams, date: entryDate, components: [component])
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        // Лист закрываем, только когда приём не собирают: иначе человек,
-        // нажавший галочку на одном продукте из многих, терял бы черновик.
-        if draftItems.isEmpty { finish() }
     }
 
     /// Что кладётся в приём тапом по строке: обычная порция, иначе порция продукта,
@@ -1456,6 +1460,86 @@ struct AddEntryView: View {
                         calories: Int((Double(food.caloriesPer100g) * grams / 100).rounded()),
                         macros: food.macrosPer100g.portion(grams: grams),
                         grams: grams, pieces: nil)
+    }
+
+    /// Веса в меню строки: круглые, порция самого продукта и обычная — по
+    /// порядку и без повторов.
+    static func portionChoices(usual: Double?, standard: Double) -> [Double] {
+        let all = [50, 100, 150, 200, 250, 300, standard] + [usual].compactMap { $0 }
+        return Set(all.map { $0.rounded() }.filter { $0 > 0 }).sorted()
+    }
+
+    /// Позиция приёма с выбранным количеством: граммы, а у продукта «на штуку»
+    /// — штуки.
+    static func item(for food: FoodItem, amount: Double) -> MealItem {
+        let factor = food.isPerUnit ? amount : amount / 100
+        return MealItem(name: food.name,
+                        calories: Int((Double(food.caloriesPer100g) * factor).rounded()),
+                        macros: food.macrosPer100g.portion(grams: factor * 100),
+                        grams: food.isPerUnit ? nil : amount,
+                        pieces: food.isPerUnit ? amount : nil)
+    }
+
+    static func item(for dish: Dish, grams: Double) -> MealItem {
+        MealItem(name: dish.name,
+                 calories: Int((Double(dish.caloriesPer100g) * grams / 100).rounded()),
+                 macros: dish.macrosPer100g.portion(grams: grams),
+                 grams: grams)
+    }
+
+    // MARK: - Вес прямо в строке
+
+    /// Позиция приёма с этим названием — её вес и показывает строка.
+    private func draftItem(named name: String) -> MealItem? {
+        draftItems.last { $0.name == name }
+    }
+
+    /// Выбранный вес кладёт продукт в приём, а у лежащего там — меняет.
+    private func choose(_ item: MealItem, source: DraftSource) {
+        if let existing = draftItem(named: item.name) {
+            apply(item, to: existing.id)
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        } else {
+            logChoice(item.name, source: source.logName, grams: item.grams)
+            add(item, source: source)
+        }
+    }
+
+    /// «Другой вес…»: экран граммовки открывается по позиции приёма, поэтому
+    /// сначала продукт кладётся туда с тем весом, что стоит в строке.
+    private func chooseOther(_ item: MealItem, source: DraftSource) {
+        if draftItem(named: item.name) == nil { choose(item, source: source) }
+        if let added = draftItem(named: item.name) { serving = ServingTarget(itemID: added.id) }
+    }
+
+    private func portionMenu(for food: FoodItem, shown: MealItem,
+                             source: DraftSource) -> FoodRow.PortionMenu {
+        let usual = food.isPerUnit ? nil : usualGrams(food)
+        let standard = food.defaultGrams > 0 ? food.defaultGrams : 100
+        let amounts: [Double] = food.isPerUnit ? [1, 2, 3, 4]
+            : Self.portionChoices(usual: usual, standard: standard)
+        return FoodRow.PortionMenu(
+            label: PortionLabel.text(grams: shown.grams, pieces: shown.pieces) ?? "",
+            options: amounts.map { amount in
+                let item = Self.item(for: food, amount: amount)
+                let weight = PortionLabel.text(grams: item.grams, pieces: item.pieces) ?? ""
+                let title = amount == usual?.rounded()
+                    ? String(format: String(localized: "обычно %@"), weight) : weight
+                return .init(title: title) { choose(item, source: source) }
+            },
+            other: { chooseOther(shown, source: source) })
+    }
+
+    private func portionMenu(for dish: Dish, shown: MealItem) -> FoodRow.PortionMenu {
+        FoodRow.PortionMenu(
+            label: PortionLabel.text(grams: shown.grams, pieces: shown.pieces) ?? "",
+            options: Self.portionChoices(usual: nil, standard: dish.servingGrams).map { grams in
+                let item = Self.item(for: dish, grams: grams)
+                return .init(title: PortionLabel.text(grams: grams, pieces: nil) ?? "") {
+                    choose(item, source: .dish(dish))
+                }
+            },
+            other: { chooseOther(shown, source: .dish(dish)) })
     }
 
     /// Блюдо в приём одним касанием: порция по умолчанию, а если в кастрюле осталось
@@ -1474,16 +1558,19 @@ struct AddEntryView: View {
     }
 
     private func dishRow(_ dish: Dish) -> some View {
-        FoodRow(
+        let shown = draftItem(named: dish.name)
+            ?? Self.quickItem(for: dish, remainingGrams: store.batchState(of: dish)?.remainingGrams)
+        return FoodRow(
             name: dish.name,
-            calories: dish.servingCalories,
+            calories: shown.calories,
             caloriesPer100g: dish.caloriesPer100g,
-            portion: String(format: "%.0f \(String(localized: "г"))", dish.servingGrams),
-            macros: dish.servingMacros,
-            micros: store.notableMicronutrients(forFoodNamed: dish.name, grams: dish.servingGrams),
+            portion: "",
+            macros: shown.macros,
+            micros: store.notableMicronutrients(forFoodNamed: dish.name,
+                                                grams: shown.grams ?? dish.servingGrams),
             traits: dish.traits,
             remove: removal(of: dish.name),
-            addsToMeal: true
+            portionMenu: portionMenu(for: dish, shown: shown)
         )
     }
 }

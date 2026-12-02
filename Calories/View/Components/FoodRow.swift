@@ -33,12 +33,31 @@ struct FoodRow: View {
     /// Убрать из собираемого приёма. Кладёт в приём тап по самой строке,
     /// поэтому кнопка появляется только у того, что уже добавлено.
     var remove: (() -> Void)? = nil
-    /// Сохранить в дневник сразу, с обычной порцией, не заходя на экран порции.
-    /// nil — кнопки нет.
-    var quickSave: (() -> Void)? = nil
-    /// Строка из списка, который собирает приём: место справа под кнопку
-    /// держится всегда, чтобы числа калорий стояли в одну колонку.
-    var addsToMeal: Bool = false
+    /// Выбор веса прямо в строке — в списке, который собирает приём. Тогда
+    /// капсула веса встаёт справа, а калории уходят под название: двум числам
+    /// на одной стороне тесно.
+    var portionMenu: PortionMenu? = nil
+    /// То же расположение без меню: вес справа простым текстом, калории под
+    /// названием. Для набранного приёма, где вес правят нажатием на строку, а
+    /// не меню — капсула обещала бы кнопку, которой здесь нет.
+    var portionOnTrailing: Bool = false
+
+    /// Калории под названием, а вес справа — а не наоборот.
+    private var caloriesUnderName: Bool { portionMenu != nil || portionOnTrailing }
+
+    /// Меню капсулы веса: что она показывает и что из неё выбирают.
+    struct PortionMenu {
+        struct Option: Identifiable {
+            let title: String
+            let action: () -> Void
+            var id: String { title }
+        }
+
+        let label: String
+        let options: [Option]
+        /// «Другой вес…» — экран граммовки.
+        let other: () -> Void
+    }
 
     /// Одна часть составного приёма: имя, цвет своего доминирующего макроса
     /// и вес в граммах — чтобы показать «Молоко 3% 300 г» вместо просто
@@ -198,7 +217,7 @@ struct FoodRow: View {
         .accessibilityIdentifier("vitaminOffer")
     }
 
-    /// Чёрная «−» у добавленного: круг 28 точек, на месте галочки.
+    /// Чёрная «−» у добавленного: круг 28 точек.
     private func removeButton(_ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             ZStack {
@@ -218,22 +237,50 @@ struct FoodRow: View {
 
     private static let actionWidth: CGFloat = 36
 
-    /// Галочка: записать в дневник сразу, без экрана порции.
-    private func quickSaveButton(_ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            ZStack {
-                Circle().fill(Color.secondary.opacity(0.16))
-                Image(systemName: "checkmark")
-                    .font(.app(size: 13, weight: .bold))
-                    .foregroundStyle(Color.accentColor)
+    private var calorieNumber: some View {
+        Text(verbatim: "\(calories)")
+            .font(.app(.subheadline, weight: EnergyDensity.weight(caloriesPer100g)))
+            .monospacedDigit()
+            .foregroundStyle(EnergyDensity.tint(caloriesPer100g))
+    }
+
+    private var calorieUnit: some View {
+        Text("ккал")
+            .font(.app(.caption2))
+            .foregroundStyle(.secondary)
+    }
+
+    /// Капсула веса: системное меню, а не колесо в строке — оно спорило бы с
+    /// прокруткой списка.
+    private func portionCapsule(_ menu: PortionMenu) -> some View {
+        Menu {
+            ForEach(menu.options) { option in
+                Button(option.title, action: option.action)
             }
-            .frame(width: 28, height: 28)
-            .frame(width: Self.actionWidth, height: 40)
+            Divider()
+            Button("Другой вес…", action: menu.other)
+        } label: {
+            HStack(spacing: 4) {
+                Text(verbatim: menu.label)
+                    .font(.app(.subheadline, weight: .semibold))
+                    .monospacedDigit()
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.app(size: 9, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(Color.primary)
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .frame(minWidth: 76, minHeight: 34)
+            .background(Capsule().fill(Color.secondary.opacity(0.16)))
+            // Нажимать удобно и по краю капсулы: цель не меньше 44 точек.
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: "\(String(localized: "Записать")) \(name)"))
-        .accessibilityIdentifier("quickSave")
+        .fixedSize()
+        .accessibilityLabel(Text(verbatim: menu.label))
+        .accessibilityIdentifier("portionMenu")
     }
 
     var body: some View {
@@ -317,7 +364,12 @@ struct FoodRow: View {
                 // отдельной строкой, а не хвостом названия («Тунец
                 // консервированный 🔥 108 г» переносился по словам, и вес
                 // оказывался то в конце первой строки, то в начале второй).
-                if let text = portionText {
+                if caloriesUnderName {
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        calorieNumber
+                        calorieUnit
+                    }
+                } else if let text = portionText {
                     portionLine(text)
                 }
             }
@@ -326,36 +378,34 @@ struct FoodRow: View {
             // Без этой рамки текст берёт натуральную ширину и уезжает.
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            VStack(alignment: .trailing, spacing: 1) {
-                Text(verbatim: "\(calories)")
-                    .font(.app(.subheadline, weight: EnergyDensity.weight(caloriesPer100g)))
-                    .monospacedDigit()
-                    .foregroundStyle(EnergyDensity.tint(caloriesPer100g))
-                Text("ккал")
-                    .font(.app(.caption2))
-                    .foregroundStyle(.secondary)
-            }
-            // Число калорий держится за свой натуральный размер, а колонка
-            // текста забирает остаток ряда: так имя переносится и не может
-            // вытолкнуть число.
-            .fixedSize()
-            // Число не липнет к правому краю ячейки: без отступа «ккал»
-            // упиралось в границу списка, и строка выглядела обрезанной.
-            .padding(.trailing, addsToMeal ? 0 : 6)
-
-            if addsToMeal {
-                // Одно место на два действия: пока строка не в приёме — записать
-                // сразу, а добавленную записывать поверх приёма незачем.
-                Group {
+            if let portionMenu {
+                // «−» слева от капсулы: капсула всегда у края, и у
+                // недобавленной строки не остаётся пустого места.
+                HStack(spacing: 4) {
                     if let remove {
                         removeButton(remove)
-                    } else if let quickSave {
-                        quickSaveButton(quickSave)
-                    } else {
-                        Color.clear.frame(width: Self.actionWidth, height: 40)
                     }
+                    portionCapsule(portionMenu)
                 }
-                .padding(.trailing, -6)
+            } else if portionOnTrailing {
+                Text(verbatim: portion.replacingOccurrences(of: " ", with: "\u{00A0}"))
+                    .font(.app(.subheadline, weight: .semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.trailing, 6)
+            } else {
+                VStack(alignment: .trailing, spacing: 1) {
+                    calorieNumber
+                    calorieUnit
+                }
+                // Число калорий держится за свой натуральный размер, а колонка
+                // текста забирает остаток ряда: так имя переносится и не может
+                // вытолкнуть число.
+                .fixedSize()
+                // Число не липнет к правому краю ячейки: без отступа «ккал»
+                // упиралось в границу списка, и строка выглядела обрезанной.
+                .padding(.trailing, 6)
             }
         }
         // Воздуха побольше: ярусы через три точки, вертикальный отступ

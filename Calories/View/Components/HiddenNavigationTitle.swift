@@ -19,6 +19,17 @@ extension View {
 extension ToolbarContent {
     /// Элемент тулбара без стеклянной подложки, которую iOS 26 рисует под
     /// кнопками. На ранних системах подложки нет, и менять нечего.
+    /// Подложка то есть, то нет — значением, а не веткой: ветвление в
+    /// содержимом тулбара пересобирало бы его целиком.
+    @ToolbarContentBuilder
+    func sharedBackground(hidden: Bool) -> some ToolbarContent {
+        if #available(iOS 26, *) {
+            sharedBackgroundVisibility(hidden ? .hidden : .automatic)
+        } else {
+            self
+        }
+    }
+
     @ToolbarContentBuilder
     func withoutSharedBackground() -> some ToolbarContent {
         if #available(iOS 26, *) {

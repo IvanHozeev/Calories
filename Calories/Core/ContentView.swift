@@ -240,10 +240,6 @@ struct ContentView: View {
             // Крупным, но в самой шапке: большой заголовок над содержимым
             // уезжает прокруткой, а «Сегодня» с датой нужны и после неё.
             .toolbarTitleDisplayMode(.inline)
-            // Системный заголовок гасим: наш стоит в левом слоте, и средний
-            // остаётся свободным — iOS рисует в нём своё «Сегодня», и слово
-            // оказывается на экране дважды.
-            .hiddenNavigationTitle()
             .toolbar {
                 // Кольцо уезжает влево от «Сегодня», а не вправо к кнопкам.
                 //
@@ -275,7 +271,9 @@ struct ContentView: View {
                         .accessibilityIdentifier("steps")
                 }
 
-                ToolbarItem(placement: .topBarLeading) {
+                // По центру: в среднем слоте, он же гасит системное «Сегодня» —
+                // своё название стоит вместо него, а не рядом.
+                ToolbarItem(placement: .principal) {
                     HStack(spacing: 8) {
                         if ringIsAway && !store.isCruising {
                             ProgressRing(

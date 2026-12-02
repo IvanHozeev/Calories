@@ -74,6 +74,39 @@ struct QuickAddItemTests {
     }
 }
 
+/// Меню веса прямо в строке: что предлагается и что кладётся в приём.
+struct PortionMenuTests {
+    private func food(kcal: Int = 110) -> FoodItem {
+        FoodItem(name: "Курица", caloriesPer100g: kcal, protein: 23, fat: 2, carbs: 0)
+    }
+
+    /// Своя и обычная порции стоят среди круглых весов по порядку и без повторов.
+    @Test func choicesAreSortedAndUnique() {
+        #expect(AddEntryView.portionChoices(usual: 180, standard: 100)
+                == [50, 100, 150, 180, 200, 250, 300])
+        #expect(AddEntryView.portionChoices(usual: nil, standard: 330)
+                == [50, 100, 150, 200, 250, 300, 330])
+    }
+
+    @Test func theChosenGramsAreAdded() {
+        let item = AddEntryView.item(for: food(), amount: 200)
+        #expect(item.grams == 200)
+        #expect(item.pieces == nil)
+        #expect(item.calories == 220)
+        #expect(abs(item.macros.protein - 46) < 1e-9)
+    }
+
+    @Test func aPerPieceFoodTakesPieces() {
+        let shake = food(kcal: 320)
+        shake.isPerUnit = true
+        let item = AddEntryView.item(for: shake, amount: 2)
+        #expect(item.pieces == 2)
+        #expect(item.grams == nil)
+        #expect(item.calories == 640)
+        #expect(abs(item.macros.protein - 46) < 1e-9)
+    }
+}
+
 /// Значок встаёт рядом с последним словом названия — а значит, последнее слово
 /// должно быть настоящим, даже если в имени лишние пробелы.
 struct FoodNameSplitTests {

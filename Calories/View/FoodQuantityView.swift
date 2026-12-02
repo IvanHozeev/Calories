@@ -97,17 +97,6 @@ struct FoodQuantityView: View {
 
     var body: some View {
         Form {
-            // «После этого приёма» — первой: остаток дня виден над всем, пока
-            // набирают граммы. Так решил владелец; то же место, что на экране приёма.
-            if let impactBase {
-                Section {
-                    MealImpactCard(impact: MealImpact(base: impactBase,
-                                                      thisCalories: calories, thisMacros: macros))
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
-
             // Карточка сжата по высоте намеренно: с поднятой клавиатурой
             // экрану остаётся около половины, и раньше поле веса уезжало под
             // неё — приходилось ждать автоподскролл, чтобы увидеть, что
@@ -595,17 +584,6 @@ struct DishQuantityView: View {
 
     var body: some View {
         Form {
-            // «После этого приёма» — первой: остаток дня виден над всем, пока
-            // набирают граммы. Так решил владелец; то же место, что на экране приёма.
-            if let impactBase {
-                Section {
-                    MealImpactCard(impact: MealImpact(base: impactBase,
-                                                      thisCalories: calories, thisMacros: macros))
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            }
-
             Section {
                 // Название — в заголовке экрана, как и у продукта.
                 FoodSummaryCard(

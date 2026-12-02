@@ -258,6 +258,52 @@ extension View {
             }
     }
 
+    /// Название и, правее него, своя вставка — в том же левом слоте.
+    /// С `hidesTitle` названия нет, а вставка стоит по центру всей шапки.
+    ///
+    /// Отдельным пунктом тулбара вставку не поставить: между левым слотом и
+    /// кнопками справа система своей ширины не даёт, а `principal` при
+    /// поиске пропадает. В слоте же название берёт свою ширину, а вставка —
+    /// остаток от отведённой слоту.
+    /// - Parameter trailingRoom: сколько точек справа занято кнопками вместе с
+    ///   полем до края. Числом точек, а не кнопок: капсула «время и крестик»
+    ///   уже двух кнопок по сорок шесть, но и широкого резерва на три ей не
+    ///   нужно — лишнее отнимало место у вставки.
+    func topBarTitle<Accessory: View>(_ title: String,
+                                      trailingRoom: CGFloat,
+                                      hidesTitle: Bool = false,
+                                      @ViewBuilder accessory: () -> Accessory) -> some View {
+        let accessory = accessory()
+        // Ширина слота одна и та же с названием и без: слот шире — и система
+        // сворачивает кнопки справа в «…», а вставка пропадает. Без названия
+        // вставка просто сдвигается вправо на полрезерва, к центру шапки.
+        let room = BarWidth.current - 32 - trailingRoom
+        return softScrollEdge()
+            .navigationTitle(title)
+            .hiddenNavigationTitle()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    HStack(spacing: hidesTitle ? 0 : 10) {
+                        // Не убрано, а сжато в ноль: пустой пункт тулбара на
+                        // iOS 26.5 роняет лист, а название есть всегда.
+                        ScreenTitle(title: title, isCompact: true)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(width: hidesTitle ? 0 : nil, alignment: .leading)
+                            .clipped()
+                            .opacity(hidesTitle ? 0 : 1)
+                            .accessibilityHidden(hidesTitle)
+                        accessory
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .offset(x: hidesTitle ? trailingRoom / 2 - 15 : 0)
+                    }
+                    .frame(width: max(120, room), alignment: .leading)
+                    .padding(.leading, 16)
+                }
+                .withoutSharedBackground()
+            }
+    }
+
     /// Заголовок экрана в левом слоте шапки вместо центрального (.principal).
     ///
     /// При активном поиске iOS скрывает .principal, чтобы отдать центр под

@@ -9,6 +9,11 @@ struct DayDetailView: View {
         store.summary(for: date)
     }
 
+    /// Запас под тень карточки итога. Общих двенадцати точек мало: у этой
+    /// карточки тень крупнее, и ячейка срезала её по бокам и снизу ровным
+    /// серым прямоугольником, будто под карточкой лежит подложка.
+    private static let shadowRoom: CGFloat = 28
+
     var body: some View {
         List {
             // Итог дня одной карточкой: кольцо, число, вердикт словом и три
@@ -30,12 +35,13 @@ struct DayDetailView: View {
                     // Ячейка шире карточки на запас под тень стекла: вровень
                     // с карточкой ячейка срезала тень по бокам ровными
                     // серыми полосами. Тот же приём, что на «Сегодня».
-                    .padding(.horizontal, GlassListLayout.room)
-                    .padding(.bottom, GlassListLayout.room)
+                    .padding(.horizontal, Self.shadowRoom)
+                    .padding(.top, 6)
+                    .padding(.bottom, 32)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
             }
-            .listSectionMargins(.horizontal, GlassListLayout.sectionMargin - GlassListLayout.room)
+            .listSectionMargins(.horizontal, GlassListLayout.sectionMargin - Self.shadowRoom)
             }
 
             // Пустую секцию не показываем вовсе: заголовок «Приёмы пищи»
@@ -102,26 +108,25 @@ struct DayDetailView: View {
             }
         }
         .glassRow()
-        .safeAreaInset(edge: .bottom) {
-            // Добавить в этот день — кнопкой внизу, под большим пальцем, а не
-            // только плюсом в шапке: в историю заходят, чтобы дописать забытое.
-            // В день круиз-контроля дописывать нечего и незачем.
-            if !day.isCruise {
-            Button {
-                showingAdd = true
-            } label: {
-                Text("Добавить в этот день")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.secondaryAction)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
-            .accessibilityIdentifier("addToThisDay")
-            }
-        }
         .screenTitle(day.date.formatted(.dateTime.day().month(.wide)),
                      eyebrow: day.date.formatted(.dateTime.weekday(.wide)),
-                     trailingButtons: 0)
+                     trailingButtons: 1)
+        // Добавить в этот день — плюсом в шапке, как на «Сегодня»: широкая
+        // кнопка внизу перекрывала список и закрывалась плавающей панелью
+        // вкладок. В день круиз-контроля дописывать нечего и незачем.
+        .toolbar {
+            if !day.isCruise {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingAdd = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("Добавить в этот день")
+                    .accessibilityIdentifier("addToThisDay")
+                }
+            }
+        }
         // Дата с днём недели — в шапке, слева, двумя плотными строками. День
         .sheet(isPresented: $showingAdd) {
             AddEntryView(store: store, initialDate: date,

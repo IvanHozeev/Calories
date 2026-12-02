@@ -1,72 +1,139 @@
 import SwiftUI
 
-/// «После этого приёма»: что останется от дня и как идёт белок.
-///
-/// Стоит на экране порции между карточкой продукта и количеством. Человек
-/// выбирает граммы, глядя на это число, а не на калории порции самой по себе:
-/// сто восемьдесят граммов — это либо «влезает», либо «уже перебор», и сказать
-/// это можно только в сравнении с днём. Кольцо слева — тот же знак, что на
-/// «Сегодня», но уже с этой порцией.
-struct MealImpactCard: View {
-    let impact: MealImpact
-
+extension MealImpact {
     /// Интерполяцией, а не `String(format:)`: так число получает разделитель
     /// разрядов по языку — «2 547», а не «2547», как на кольце «Сегодня».
-    private var headline: Text {
-        impact.isOver
-            ? Text("Сверх нормы на \(-impact.remainingAfter) ккал")
-            : Text("Останется \(impact.remainingAfter) ккал")
+    var headline: Text {
+        isOver
+            ? Text("Сверх нормы на \(-remainingAfter) ккал")
+            : Text("Останется \(remainingAfter) ккал")
+    }
+}
+
+/// «После этого приёма» в шапке экрана приёма: то же, что карточка, но в одну
+/// строку высоты — кольцо и два слова.
+///
+/// Карточка стояла первой в списке и занимала ладонь высоты, а видна была
+/// только пока не ищут. В шапке она всегда на виду и ничего не вытесняет.
+/// Строки белка здесь нет: в шапку она не влезает, а остаток калорий —
+/// главное, ради чего на неё смотрят.
+///
+/// Кольцо и остаток стоят на месте с самого начала — это состояние дня. Слова
+/// «После этого приёма» добавляются, когда в приёме появилось набранное: тогда
+/// кольцо и число уже говорят о том, что будет после него, а не о дне как есть.
+///
+/// Места между названием и кнопками справа мало и по-разному: в немецком
+/// название короче, в русском длиннее. Поэтому виды от полного к одному кольцу,
+/// и берётся самый полный из тех, что помещаются.
+struct MealImpactBar: View {
+    let impact: MealImpact
+    /// Есть ли в приёме набранное: только тогда подпись «После этого приёма».
+    var showsCaption: Bool = true
+
+    private static let ring: CGFloat = 30
+
+    private var ringView: some View {
+        ProgressRing(consumed: impact.eatenAfter,
+                     goal: impact.day.goal,
+                     macros: impact.macrosAfter,
+                     proteinTarget: impact.day.proteinTarget,
+                     fatTarget: impact.day.fatTarget,
+                     carbsTarget: impact.day.carbsTarget,
+                     miniature: Self.ring,
+                     onOpen: {})
+            .frame(width: Self.ring, height: Self.ring)
     }
 
-    private var proteinLine: Text? {
-        guard let target = impact.day.proteinTarget, target > 0 else { return nil }
-        return Text("Белок: \(Int(impact.proteinAfter.rounded())) из \(Int(target.rounded())) г")
+    private var headline: some View {
+        impact.headline
+            .font(.app(.footnote, weight: .semibold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .foregroundStyle(impact.isOver ? ProgressRing.overColor : Color.primary)
+    }
+
+    /// Только число: «2 749 ккал» или «−539 ккал». Перебор — минусом и красным,
+    /// без слов, которые не влезают.
+    private var shortHeadline: some View {
+        Text(verbatim: "\(impact.remainingAfter.formatted()) \(String(localized: "ккал"))")
+            .font(.app(.footnote, weight: .semibold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .foregroundStyle(impact.isOver ? ProgressRing.overColor : Color.primary)
+    }
+
+    /// Остаток дня как есть, пока в приёме пусто: «1 084 ккал осталось». Перебор —
+    /// прежними словами, «Останется» здесь было бы неправдой: ничего не набрано.
+    private var leftText: Text {
+        impact.isOver ? impact.headline : Text("Осталось \(impact.remainingAfter) ккал")
+    }
+
+    private var leftHeadline: some View {
+        leftText
+            .font(.app(.footnote, weight: .semibold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .foregroundStyle(impact.isOver ? ProgressRing.overColor : Color.primary)
+    }
+
+    private var caption: some View {
+        Text("После этого приёма")
+            .font(.app(.caption2))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+    }
+
+    /// Без подписи: кольцо и «N ккал осталось», потом одно число, потом одно кольцо.
+    private var bare: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                ringView
+                leftHeadline
+            }
+            HStack(spacing: 6) {
+                ringView
+                shortHeadline
+            }
+            ringView
+        }
+    }
+
+    /// С подписью: от полного вида к одному кольцу.
+    private var captioned: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                ringView
+                VStack(alignment: .leading, spacing: 0) {
+                    caption
+                    headline
+                }
+            }
+            HStack(spacing: 8) {
+                ringView
+                VStack(alignment: .leading, spacing: 0) {
+                    caption
+                    shortHeadline
+                }
+            }
+            HStack(spacing: 6) {
+                ringView
+                shortHeadline
+            }
+            ringView
+        }
     }
 
     var body: some View {
-        HStack(spacing: 14) {
-            ProgressRing(consumed: impact.eatenAfter,
-                         goal: impact.day.goal,
-                         macros: impact.macrosAfter,
-                         proteinTarget: impact.day.proteinTarget,
-                         fatTarget: impact.day.fatTarget,
-                         carbsTarget: impact.day.carbsTarget,
-                         miniature: 44,
-                         onOpen: {})
-                .frame(width: 44, height: 44)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("После этого приёма")
-                    .font(.app(.caption))
-                    .foregroundStyle(.secondary)
-                headline
-                    .font(.app(.subheadline, weight: .semibold))
-                    .monospacedDigit()
-                    // Перебор — тем красным, которым он нарисован в кольце.
-                    .foregroundStyle(impact.isOver ? ProgressRing.overColor : Color.primary)
-                    .contentTransition(.numericText())
-                if let proteinLine {
-                    proteinLine
-                        .font(.app(.caption))
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                }
-                if impact.closesProtein {
-                    Text("Закроет норму белка")
-                        .font(.app(.caption, weight: .semibold))
-                        .foregroundStyle(MacroKind.protein.color)
-                }
-            }
-            Spacer(minLength: 0)
+        Group {
+            // Ветвь, а не значение: ViewThatFits не раскладывает `if` внутри себя
+            // на отдельные варианты. Пересоздаётся только эта шапка, не стек.
+            if showsCaption { captioned } else { bare }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .tileSurface(cornerRadius: 18)
-        .animation(.easeInOut(duration: 0.2), value: impact)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("mealImpact")
+        .fixedSize(horizontal: false, vertical: true)
+        .animation(.smooth(duration: 0.25), value: showsCaption)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(showsCaption ? Text("После этого приёма") : leftText)
+        .accessibilityValue(showsCaption ? impact.headline : Text(verbatim: ""))
+        .accessibilityIdentifier(showsCaption ? "mealImpactBar" : "mealImpactBarBare")
     }
 }

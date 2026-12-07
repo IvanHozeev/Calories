@@ -493,6 +493,22 @@ struct PlanWeekCounterTests {
         let after = Calendar.current.date(byAdding: .day, value: 8 * 7, to: start)!
         #expect(plan.weekInPhase(on: after) == nil)
     }
+
+    /// Строке плана в режиме интуитивного питания: что будет дальше и с какого дня.
+    @Test func theNextPhaseStartsWhereTheCurrentEnds() throws {
+        let midCut = Calendar.current.date(byAdding: .day, value: 10, to: start)!
+        let next = try #require(plan.nextPhase(after: midCut))
+        #expect(next.phase.intent == .bulk)
+        #expect(next.start == Calendar.current.date(byAdding: .day, value: 2 * 7, to: start)!)
+    }
+
+    @Test func theLastPhaseHasNoNextAndNeitherDoesADayOutsideThePlan() {
+        let midBulk = Calendar.current.date(byAdding: .day, value: 3 * 7, to: start)!
+        #expect(plan.nextPhase(after: midBulk) == nil, "Набор — последняя фаза")
+
+        let before = Calendar.current.date(byAdding: .day, value: -1, to: start)!
+        #expect(plan.nextPhase(after: before) == nil)
+    }
 }
 
 /// Экран плана не должен спорить сам с собой.

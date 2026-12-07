@@ -603,7 +603,8 @@ private extension ContentView {
     @ViewBuilder
     var summaryCards: some View {
         if let summary = store.cruiseSummary {
-            CruiseToday(summary: summary, imperial: useImperial) {
+            CruiseToday(summary: summary, imperial: useImperial,
+                        plan: cruisePlanLine, onOpenPlan: { showingPlan = true }) {
                 if hasDayHints {
                     dayHints
                 }
@@ -612,6 +613,23 @@ private extension ContentView {
         } else {
             countingCards
         }
+    }
+
+    /// Строка плана в режиме — из тех же данных, что шапка плитки веса.
+    var cruisePlanLine: CruisePlanLine? {
+        let now = Date()
+        guard store.planOutcome == nil, let plan = store.plan,
+              let phase = plan.phase(on: now) else { return nil }
+        return CruisePlanLine(title: phase.title,
+                              symbol: PhaseLook.symbol(phase),
+                              tint: PhaseLook.symbolTint(phase),
+                              week: plan.weekInPhase(on: now),
+                              detail: plan.nextPhase(after: now).map {
+                                  // Как на карточке плана: название фазы строчными.
+                                  String(format: String(localized: "Дальше: %1$@ с %2$@"),
+                                         $0.phase.title.localizedLowercase, PlanView.planDate($0.start))
+                              } ?? String(format: String(localized: "Финиш %@"),
+                                          PlanView.planDate(plan.endDate)))
     }
 
     /// Обычный «Сегодня»: кольцо, подсказки, вес и макросы.

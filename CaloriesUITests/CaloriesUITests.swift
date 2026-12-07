@@ -664,6 +664,28 @@ final class CaloriesUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Calories only"].exists, "В меню режима остались калории")
     }
 
+    /// План в режиме не пропадает: поддержание — фаза плана, и смена фазы
+    /// выключит режим. Строка называет фазу, неделю и что дальше, и ведёт в план.
+    @MainActor
+    func testCruiseKeepsThePlanInSight() {
+        let app = launchApp(premium: true, extraArguments: ["-ui_test_seed_cruise", "plan"])
+        let row = app.buttons["cruisePlan"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "В режиме нет строки плана")
+        XCTAssertTrue(row.label.contains("4"), "Нет недели фазы: \(row.label)")
+        XCTAssertTrue(row.label.contains("cut"), "Не сказано, что дальше: \(row.label)")
+        row.tap()
+        XCTAssertTrue(app.buttons["editPlan"].waitForExistence(timeout: 5), "План не открылся")
+    }
+
+    /// Без плана строки нет: рассказывать не о чем.
+    @MainActor
+    func testCruiseWithoutAPlanHasNoPlanRow() {
+        let app = launchApp(premium: true, extraArguments: ["-ui_test_seed_cruise", "YES"])
+        let corridor = app.descendants(matching: .any).matching(identifier: "cruiseRing").firstMatch
+        XCTAssertTrue(corridor.waitForExistence(timeout: 10), "Нет кольца-коридора")
+        XCTAssertFalse(app.buttons["cruisePlan"].exists, "Строка плана без плана")
+    }
+
     /// Предохранитель срабатывает, пока открыт лист взвешивания: сообщение
     /// обязано появиться после того, как лист закроется.
     @MainActor

@@ -454,6 +454,16 @@ struct Plan: Codable, Equatable {
         phaseIndex(on: date).map { timeline[$0] }
     }
 
+    /// Фаза после той, что идёт на дату, и день её начала. Ничего — если идущая
+    /// последняя или дата вне плана.
+    ///
+    /// Нужна там, где сам план не виден: в режиме интуитивного питания смена
+    /// фазы выключает режим, и человек должен знать заранее, когда это будет.
+    func nextPhase(after date: Date) -> (phase: PlanPhase, start: Date)? {
+        guard let index = phaseIndex(on: date), index + 1 < timeline.count else { return nil }
+        return (timeline[index + 1], startDate(ofPhaseAt: index + 1))
+    }
+
     /// Фаза, которая идёт сейчас, — или последняя, если план уже закончился.
     var currentPhase: PlanPhase? {
         phase(on: Date()) ?? timeline.last

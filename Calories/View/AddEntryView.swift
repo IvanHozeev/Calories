@@ -848,6 +848,8 @@ struct AddEntryView: View {
                     Text(verbatim: "\(MealPeriod.period(for: selectedDate).saveTitle) · \(draftTotalCalories) \(String(localized: "ккал"))")
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
+                        .contentTransition(.numericText(value: Double(draftTotalCalories)))
+                        .animation(.snappy, value: draftTotalCalories)
                         .frame(maxWidth: .infinity)
                         .fontWeight(.semibold)
                         .foregroundStyle(Palette.onBrand)

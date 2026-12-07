@@ -49,6 +49,7 @@ struct MealImpactBar: View {
             .font(.app(.footnote, weight: .semibold))
             .monospacedDigit()
             .lineLimit(1)
+            .contentTransition(.numericText(value: Double(impact.remainingAfter)))
             .foregroundStyle(impact.isOver ? ProgressRing.overColor : Color.primary)
     }
 
@@ -59,6 +60,19 @@ struct MealImpactBar: View {
             .font(.app(.footnote, weight: .semibold))
             .monospacedDigit()
             .lineLimit(1)
+            .contentTransition(.numericText(value: Double(impact.remainingAfter)))
+            .foregroundStyle(impact.isOver ? ProgressRing.overColor : Color.primary)
+    }
+
+    /// Одно число, без «ккал»: когда название приёма длинное («Second dinner») и число
+    /// из четырёх цифр, «1 372 ккал» уже не влезает, а кольцо с числом ещё да. Лучше
+    /// кольцо с числом, чем одно кольцо рядом с пустым местом.
+    private var numberOnly: some View {
+        Text(verbatim: impact.remainingAfter.formatted())
+            .font(.app(.footnote, weight: .semibold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .contentTransition(.numericText(value: Double(impact.remainingAfter)))
             .foregroundStyle(impact.isOver ? ProgressRing.overColor : Color.primary)
     }
 
@@ -73,6 +87,7 @@ struct MealImpactBar: View {
             .font(.app(.footnote, weight: .semibold))
             .monospacedDigit()
             .lineLimit(1)
+            .contentTransition(.numericText(value: Double(impact.remainingAfter)))
             .foregroundStyle(impact.isOver ? ProgressRing.overColor : Color.primary)
     }
 
@@ -93,6 +108,10 @@ struct MealImpactBar: View {
             HStack(spacing: 6) {
                 ringView
                 shortHeadline
+            }
+            HStack(spacing: 6) {
+                ringView
+                numberOnly
             }
             ringView
         }
@@ -119,6 +138,10 @@ struct MealImpactBar: View {
                 ringView
                 shortHeadline
             }
+            HStack(spacing: 6) {
+                ringView
+                numberOnly
+            }
             ringView
         }
     }
@@ -131,6 +154,10 @@ struct MealImpactBar: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .animation(.smooth(duration: 0.25), value: showsCaption)
+        // Остаток меняется с каждым добавленным продуктом: цифры переезжают, а не
+        // подменяются, — видно, в какую сторону сдвинулся день. Анимация привязана
+        // к числу и висит на самой шапке, не на экране.
+        .animation(.snappy, value: impact.remainingAfter)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(showsCaption ? Text("После этого приёма") : leftText)
         .accessibilityValue(showsCaption ? impact.headline : Text(verbatim: ""))

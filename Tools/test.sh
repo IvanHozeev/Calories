@@ -79,9 +79,13 @@ xcrun simctl spawn "$UDID" defaults delete ivankhozeyev.team.Calories app_text_s
 LOG="$DERIVED/last-run.log"
 mkdir -p "$DERIVED"
 
+# Без сбора диагностики на падении: xcodebuild иначе снимает sysdiagnose и
+# держит упавший прогон до десяти минут после последнего теста — красный набор
+# узнаёшь на десять минут позже, а лог от этого полезнее не становится.
 xcodebuild -scheme "$SCHEME" \
     -destination "platform=iOS Simulator,id=$UDID" \
     -derivedDataPath "$DERIVED" \
+    -collect-test-diagnostics never \
     "${ONLY_UNIT[@]}" \
     test > "$LOG" 2>&1
 STATUS=$?

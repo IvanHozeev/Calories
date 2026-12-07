@@ -454,13 +454,20 @@ final class CalorieStore {
         }
         if let variant = UserDefaults.standard.string(forKey: "ui_test_seed_cruise") {
             let seeded = Self.seededCruise(variant)
-            plan = nil
+            // `plan` — то же, что `YES`, но поддержание идёт фазой плана:
+            // четвёртая неделя из восьми, дальше сушка.
+            plan = variant == "plan" ? Plan(
+                startDate: Calendar.current.date(byAdding: .day, value: -21, to: Date()) ?? Date(),
+                startWeightKg: 82.4, phases: [
+                    PlanPhase(intent: .maintenance, durationWeeks: 8),
+                    PlanPhase(intent: .cut, durationWeeks: 8, weeklyRatePercent: 0.5),
+                ]) : nil
             keepsCruiseInMemory = true
             cruise = seeded.state
             weightEntries = seeded.weights
             // Без профиля нет ориентира по белку. Только в памяти и только
             // там, где тесты не взвешиваются: взвешивание сохранило бы его.
-            if variant == "YES", profile == nil {
+            if variant == "YES" || variant == "plan", profile == nil {
                 profile = UserProfile(weightKg: 82.4, heightCm: 180, age: 30, sex: .male,
                                       activityLevel: .moderate, goal: .maintenance, proteinPerKg: 1.8)
             }

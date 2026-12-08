@@ -137,3 +137,30 @@ import Foundation
     }
 }
 
+
+/// Предложить вернуть подсчёт раньше края коридора: вес ушёл от опоры на
+/// полкоридора, и уходит он в сторону от плана.
+@Suite struct CruisePlanDriftTests {
+    @Test func movingAwayFromThePlanByHalfTheCorridorOffersCounting() {
+        // План 80, включали на 80,5, тренд дошёл до 81,3.
+        #expect(CruiseRules.driftsAwayFromPlan(trendKg: 81.3, anchorKg: 80.5, planKg: 80))
+        // Вниз от плана — так же.
+        #expect(CruiseRules.driftsAwayFromPlan(trendKg: 79.2, anchorKg: 80, planKg: 80))
+    }
+
+    @Test func movingTowardThePlanIsFine() {
+        // Включали на килограмм выше плана, вес идёт к нему.
+        #expect(!CruiseRules.driftsAwayFromPlan(trendKg: 80.2, anchorKg: 81, planKg: 80))
+    }
+
+    @Test func startingOffThePlanIsNotADrift() {
+        // В день включения вес уже на килограмм выше плана, но не двигался.
+        #expect(!CruiseRules.driftsAwayFromPlan(trendKg: 81, anchorKg: 81, planKg: 80))
+    }
+
+    @Test func lessThanHalfTheCorridorIsNoise() {
+        #expect(!CruiseRules.driftsAwayFromPlan(trendKg: 81.2, anchorKg: 80.5, planKg: 80))
+        #expect(CruiseRules.driftsAwayFromPlan(trendKg: 81.25, anchorKg: 80.5, planKg: 80),
+                "Ровно полкоридора — уже предлагаем")
+    }
+}

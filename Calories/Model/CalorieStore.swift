@@ -172,6 +172,8 @@ final class CalorieStore {
         switch variant {
         case "edge": points = [(20, 82.4), (9, 82.4), (8, 82.4), (6, 82.4), (4, 90), (2, 90)]
         case "few": points = [(20, 82.4), (1, 82.4)]
+        // Вес ушёл от опоры на килограмм вверх, но медиана ещё в коридоре.
+        case "planDrift": points = [(20, 82.4), (9, 83.3), (6, 83.5), (3, 83.6), (1, 83.7)]
         default: points = [(20, 82.4), (9, 82.4), (6, 82.4), (3, 82.4), (1, 82.6)]
         }
         var state = CruiseState()
@@ -455,8 +457,9 @@ final class CalorieStore {
         if let variant = UserDefaults.standard.string(forKey: "ui_test_seed_cruise") {
             let seeded = Self.seededCruise(variant)
             // `plan` — то же, что `YES`, но поддержание идёт фазой плана:
-            // четвёртая неделя из восьми, дальше сушка.
-            plan = variant == "plan" ? Plan(
+            // четвёртая неделя из восьми, дальше сушка. `planDrift` — с ним же,
+            // а вес уходит от плана.
+            plan = variant.hasPrefix("plan") ? Plan(
                 startDate: Calendar.current.date(byAdding: .day, value: -21, to: Date()) ?? Date(),
                 startWeightKg: 82.4, phases: [
                     PlanPhase(intent: .maintenance, durationWeeks: 8),
@@ -467,7 +470,7 @@ final class CalorieStore {
             weightEntries = seeded.weights
             // Без профиля нет ориентира по белку. Только в памяти и только
             // там, где тесты не взвешиваются: взвешивание сохранило бы его.
-            if variant == "YES" || variant == "plan", profile == nil {
+            if variant == "YES" || variant.hasPrefix("plan"), profile == nil {
                 profile = UserProfile(weightKg: 82.4, heightCm: 180, age: 30, sex: .male,
                                       activityLevel: .moderate, goal: .maintenance, proteinPerKg: 1.8)
             }

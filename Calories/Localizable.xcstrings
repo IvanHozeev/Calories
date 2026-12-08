@@ -10242,6 +10242,52 @@
         }
       }
     },
+    "Вернуть подсчёт" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة العدّ"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wieder zählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring counting back"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a contar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reprendre le suivi"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להחזיר את הספירה"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voltar a contar"
+          }
+        }
+      }
+    },
     "Вернуть прежний план" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12337,6 +12383,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O peso não está saindo só de gordura. Suavize o déficit ou aumente a proteína — num cutting é a primeira coisa a corrigir."
+          }
+        }
+      }
+    },
+    "Вес уходит от плана" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوزن يبتعد عن الخطة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Gewicht weicht vom Plan ab"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight is drifting from the plan"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El peso se aleja del plan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le poids s’éloigne du plan"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המשקל מתרחק מהתוכנית"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O peso está se afastando do plano"
           }
         }
       }
@@ -17261,52 +17353,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Depois"
-          }
-        }
-      }
-    },
-    "Дальше: %1$@ с %2$@" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التالي: %1$@ من %2$@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Danach: %1$@ ab %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next: %1$@ from %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Después: %1$@ desde el %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ensuite : %1$@ dès le %2$@"
-          }
-        },
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "אחר כך: %1$@ מ־%2$@"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Depois: %1$@ a partir de %2$@"
           }
         }
       }
@@ -68518,6 +68564,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Excluir o registro?"
+          }
+        }
+      }
+    },
+    "Уже %@. Можно вернуть подсчёт, не дожидаясь края коридора." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الآن %@. يمكنك إعادة العدّ دون انتظار حافة النطاق."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schon %@. Du kannst wieder zählen, ohne auf den Rand des Korridors zu warten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already %@. You can bring counting back without waiting for the edge of the corridor."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya %@. Puedes volver a contar sin esperar al borde del corredor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà %@. Tu peux reprendre le suivi sans attendre le bord du couloir."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כבר %@. אפשר להחזיר את הספירה בלי לחכות לקצה הטווח."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Já %@. Dá para voltar a contar sem esperar a borda do corredor."
           }
         }
       }

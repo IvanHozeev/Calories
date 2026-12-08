@@ -195,6 +195,19 @@ nonisolated enum CruiseRules {
         return sorted.count % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
     }
 
+    /// Вес уходит от плана: сдвинулся от опоры на полкоридора и стоит с той
+    /// стороны от плана, куда движется. Тогда стоит предложить вернуть подсчёт,
+    /// не дожидаясь края коридора.
+    ///
+    /// Судим по движению, а не по расхождению с планом: вес при включении мог
+    /// уже стоять на килограмм от плана, и предлагать подсчёт в первый же день
+    /// значило бы упрекать в том, чего человек не делал. И вес, идущий к плану,
+    /// хорош, как бы далеко от опоры ни ушёл.
+    static func driftsAwayFromPlan(trendKg: Double, anchorKg: Double, planKg: Double) -> Bool {
+        let move = trendKg - anchorKg
+        return abs(move) >= corridorKg / 2 - 1e-9 && move * (trendKg - planKg) > 0
+    }
+
     static func isDrift(median: Double, anchor: Double) -> Bool {
         abs(median - anchor) > corridorKg + 1e-9
     }

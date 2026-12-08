@@ -50,23 +50,13 @@ struct CruiseWeighButton: View {
     }
 }
 
-/// Где в плане идёт режим: фаза, её неделя и что после неё.
-struct CruisePlanLine {
-    let title: String
-    let symbol: String
-    let tint: Color
-    let week: (week: Int, total: Int)?
-    /// «Дальше: сушка с 12 января» или «Финиш 5 марта».
-    let detail: String
-}
-
 /// «Сегодня» во время круиз-контроля: вес в коридоре.
-struct CruiseToday<Hints: View>: View {
+struct CruiseToday<Plan: View, Hints: View>: View {
     let summary: CruiseSummary
     let imperial: Bool
-    /// Строка плана. Без плана её нет: поддержание тогда — просто цель профиля.
-    var plan: CruisePlanLine? = nil
-    var onOpenPlan: () -> Void = {}
+    /// Плитка плана и всё, что о весе относительно плана. Без плана — пусто:
+    /// поддержание тогда — просто цель профиля.
+    @ViewBuilder var plan: Plan
     @ViewBuilder var hints: Hints
 
     private var isStale: Bool { summary.silenceExit != nil }
@@ -101,10 +91,8 @@ struct CruiseToday<Hints: View>: View {
             }
 
             // План в режиме не пропадает: поддержание — его фаза, и когда начнётся
-            // следующая, подсчёт вернётся. Об этом лучше знать заранее.
-            if let plan {
-                planRow(plan)
-            }
+            // следующая, подсчёт вернётся.
+            plan
 
             hints
         }
@@ -192,36 +180,6 @@ struct CruiseToday<Hints: View>: View {
         .accessibilityIdentifier("cruiseProtein")
     }
 
-    private func planRow(_ plan: CruisePlanLine) -> some View {
-        Button(action: onOpenPlan) {
-            HStack(spacing: 10) {
-                Image(systemName: plan.symbol)
-                    .foregroundStyle(plan.tint)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: plan.week.map {
-                        plan.title + " · " + String(format: String(localized: "неделя %d из %d"),
-                                                    $0.week, $0.total)
-                    } ?? plan.title)
-                        .font(.app(.subheadline, weight: .semibold))
-                    Text(verbatim: plan.detail)
-                        .font(.app(.caption))
-                        .foregroundStyle(.secondary)
-                }
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.app(.caption))
-                    .foregroundStyle(.tertiary)
-            }
-            .hintSurface()
-            .contentShape(RoundedRectangle(cornerRadius: 18))
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("cruisePlan")
-    }
-
     private func silenceCard(_ exit: Date) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "scalemass")
@@ -241,5 +199,54 @@ struct CruiseToday<Hints: View>: View {
         .hintSurface()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("cruiseSilence")
+    }
+}
+
+/// Вес уходит от плана — предложить вернуть подсчёт, не дожидаясь края коридора.
+///
+/// Кнопкой внутри плашки, а не тапом по ней: выключить режим случайным касанием
+/// при прокрутке было бы слишком легко.
+struct CruiseResumeCard: View {
+    /// «на 0,8 кг выше плана».
+    let deviation: String
+    let onResume: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "arrow.uturn.backward.circle")
+                .foregroundStyle(Palette.over)
+            VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Вес уходит от плана")
+                        .font(.app(.subheadline, weight: .semibold))
+                    Text(verbatim: String(
+                        format: String(localized: "Уже %@. Можно вернуть подсчёт, не дожидаясь края коридора."),
+                        deviation))
+                        .font(.app(.caption))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                Button("Вернуть подсчёт", action: onResume)
+                    .font(.app(.caption, weight: .semibold))
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("cruiseResume")
+            }
+            Spacer(minLength: 0)
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.app(.caption, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Закрыть")
+        }
+        .hintSurface()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("cruiseResumeCard")
     }
 }

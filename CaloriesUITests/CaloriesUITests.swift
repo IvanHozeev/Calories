@@ -397,6 +397,8 @@ final class CaloriesUITests: XCTestCase {
     /// они тоже ломаются, а чинить их никто не ходит, пока не понадобятся.
     @MainActor
     func testEverySettingsScreenOpens() {
+        // Обход всех экранов настроек: на нагруженном симуляторе в минуту не укладывается.
+        executionTimeAllowance = 180
         let app = launchApp()
         openSettings(in: app)
 
@@ -664,26 +666,43 @@ final class CaloriesUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Calories only"].exists, "В меню режима остались калории")
     }
 
-    /// План в режиме не пропадает: поддержание — фаза плана, и смена фазы
-    /// выключит режим. Строка называет фазу, неделю и что дальше, и ведёт в план.
+    /// План в режиме не пропадает: та же плитка, что на обычном экране, и
+    /// под весом — где он относительно плана. Вес не уходит — подсчёт не зовём.
     @MainActor
-    func testCruiseKeepsThePlanInSight() {
+    func testCruiseKeepsThePlanTileWithThePlanPosition() {
         let app = launchApp(premium: true, extraArguments: ["-ui_test_seed_cruise", "plan"])
-        let row = app.buttons["cruisePlan"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "В режиме нет строки плана")
-        XCTAssertTrue(row.label.contains("4"), "Нет недели фазы: \(row.label)")
-        XCTAssertTrue(row.label.contains("cut"), "Не сказано, что дальше: \(row.label)")
-        row.tap()
+        let tile = app.descendants(matching: .any).matching(identifier: "weightTile").firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 10), "В режиме нет плитки плана")
+        XCTAssertTrue(tile.label.contains("4"), "Нет недели фазы: \(tile.label)")
+        let note = app.staticTexts["weightTilePlanNote"]
+        XCTAssertTrue(note.exists, "Не сказано, где вес относительно плана")
+        XCTAssertTrue(note.label.contains("plan"), "Не про план: \(note.label)")
+        XCTAssertFalse(app.buttons["weightTileWeighIn"].exists, "В режиме своя кнопка взвешивания")
+        XCTAssertFalse(app.buttons["cruiseResume"].exists, "Вес на месте, а подсчёт зовут")
+        tile.tap()
         XCTAssertTrue(app.buttons["editPlan"].waitForExistence(timeout: 5), "План не открылся")
     }
 
-    /// Без плана строки нет: рассказывать не о чем.
+    /// Без плана плитки нет: рассказывать не о чем, вес и так в коридоре.
     @MainActor
-    func testCruiseWithoutAPlanHasNoPlanRow() {
+    func testCruiseWithoutAPlanHasNoPlanTile() {
         let app = launchApp(premium: true, extraArguments: ["-ui_test_seed_cruise", "YES"])
         let corridor = app.descendants(matching: .any).matching(identifier: "cruiseRing").firstMatch
         XCTAssertTrue(corridor.waitForExistence(timeout: 10), "Нет кольца-коридора")
-        XCTAssertFalse(app.buttons["cruisePlan"].exists, "Строка плана без плана")
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "weightTile").firstMatch.exists,
+                       "Плитка плана без плана")
+    }
+
+    /// Вес ушёл от плана на полкоридора — режим предлагает вернуть подсчёт,
+    /// и кнопка его действительно возвращает.
+    @MainActor
+    func testCruiseOffersCountingWhenWeightDriftsFromThePlan() {
+        let app = launchApp(premium: true, extraArguments: ["-ui_test_seed_cruise", "planDrift"])
+        let resume = app.buttons["cruiseResume"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 10), "Вес ушёл от плана, а подсчёт не предложен")
+        resume.tap()
+        let ring = app.descendants(matching: .any).matching(identifier: "addFromRing").firstMatch
+        XCTAssertTrue(ring.waitForExistence(timeout: 5), "Подсчёт не вернулся")
     }
 
     /// Предохранитель срабатывает, пока открыт лист взвешивания: сообщение

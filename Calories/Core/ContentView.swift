@@ -603,8 +603,9 @@ private extension ContentView {
     @ViewBuilder
     var summaryCards: some View {
         if let summary = store.cruiseSummary {
-            CruiseToday(summary: summary, imperial: useImperial,
-                        plan: cruisePlanLine, onOpenPlan: { showingPlan = true }) {
+            CruiseToday(summary: summary, imperial: useImperial) {
+                cruisePlan
+            } hints: {
                 if hasDayHints {
                     dayHints
                 }
@@ -615,21 +616,38 @@ private extension ContentView {
         }
     }
 
-    /// Строка плана в режиме — из тех же данных, что шапка плитки веса.
-    var cruisePlanLine: CruisePlanLine? {
+    /// Где вес относительно плана: тренд против ожидаемого планом на сегодня.
+    /// Ничего — без плана, без взвешиваний или когда план уже закончился.
+    var cruisePlanPosition: (trendKg: Double, planKg: Double, caption: String)? {
         let now = Date()
-        guard store.planOutcome == nil, let plan = store.plan,
-              let phase = plan.phase(on: now) else { return nil }
-        return CruisePlanLine(title: phase.title,
-                              symbol: PhaseLook.symbol(phase),
-                              tint: PhaseLook.symbolTint(phase),
-                              week: plan.weekInPhase(on: now),
-                              detail: plan.nextPhase(after: now).map {
-                                  // Как на карточке плана: название фазы строчными.
-                                  String(format: String(localized: "Дальше: %1$@ с %2$@"),
-                                         $0.phase.title.localizedLowercase, PlanView.planDate($0.start))
-                              } ?? String(format: String(localized: "Финиш %@"),
-                                          PlanView.planDate(plan.endDate)))
+        guard store.planOutcome == nil, let plan = store.plan, plan.phase(on: now) != nil,
+              let adherence = store.adherence,
+              let trend = store.weightTrend(on: now) else { return nil }
+        let expected = plan.projectedWeight(on: now)
+        return (trend, expected, adherence.deviationCaption(trend - expected))
+    }
+
+    /// Плитка плана, как на обычном экране, со строкой «выше плана» — и
+    /// предложение вернуть подсчёт, если вес уходит от плана.
+    @ViewBuilder
+    var cruisePlan: some View {
+        if store.planOutcome == nil, let plan = store.plan, plan.phase(on: Date()) != nil {
+            let position = cruisePlanPosition
+            weightTile(planNote: position?.caption)
+            if let position, let anchor = store.cruise.anchor?.weightKg,
+               !dismissedHints.contains(DismissedHints.dated("cruiseResume")),
+               CruiseRules.driftsAwayFromPlan(trendKg: position.trendKg, anchorKg: anchor,
+                                              planKg: position.planKg) {
+                CruiseResumeCard(deviation: position.caption, onResume: {
+                    withAnimation(.snappy) { store.stopCruise() }
+                }, onClose: {
+                    withAnimation(.snappy) {
+                        dismissedHints = DismissedHints().dismiss(DismissedHints.dated("cruiseResume"))
+                    }
+                })
+                .transition(.move(edge: .leading).combined(with: .opacity))
+            }
+        }
     }
 
     /// Обычный «Сегодня»: кольцо, подсказки, вес и макросы.
@@ -781,7 +799,7 @@ private extension ContentView {
             // Плитки приёма пищи рядом больше нет: на ближайший приём и его
             // время человек не смотрел, она была украшением. Само расписание
             // живёт в профиле.
-            weightTile
+            weightTile()
 
             // Макросы — под планом: отчёт о съеденном идёт после того, куда
             // идёшь, а широкая высокая карточка внизу держит блок, как
@@ -1073,7 +1091,9 @@ private extension ContentView {
     /// Нужен совету дня, чтобы сравнивать съеденное с темпом дня, а не
     /// с итоговой нормой.
     /// Плитка веса: тренд, линия за шесть недель и сдвиг за неделю.
-    var weightTile: some View {
+    /// `planNote` — строка «выше плана»; её передаёт только режим интуитивного
+    /// питания, и там же плитка не зовёт взвеситься: внизу своя кнопка.
+    func weightTile(planNote: String? = nil) -> some View {
         let now = Date()
         let trend = store.weightTrend(on: now)
         // Сдвиг — только когда есть неделя истории: иначе тренд неделю назад
@@ -1087,8 +1107,8 @@ private extension ContentView {
         } : nil
         // Только утром, как и прежняя подсказка: вечерний вес выше на
         // съеденное за день. Без единого взвешивания — всегда.
-        let offers = trend == nil || (!store.hasWeighedToday
-            && WeighInWindow.isOpen(now: now, wakeHour: hourOfDay(mealSchedule.wake)))
+        let offers = !store.isCruising && (trend == nil || (!store.hasWeighedToday
+            && WeighInWindow.isOpen(now: now, wakeHour: hourOfDay(mealSchedule.wake))))
         // Шапка — фаза плана со своим значком и неделей: плитка по-прежнему
         // про то, куда идёшь, только ответ теперь — вес.
         let plan = store.isPremium && store.planOutcome == nil ? store.plan : nil
@@ -1105,6 +1125,8 @@ private extension ContentView {
                           weeklyChangePercent: change,
                           series: store.weightTrendSeries(weeks: 6, now: now),
                           offersWeighIn: offers,
+                          planNote: planNote,
+                          showsWeight: !store.isCruising,
                           imperial: useImperial,
                           onOpen: {
                               if store.isPremium { showingPlan = true } else { showingWeightHistory = true }

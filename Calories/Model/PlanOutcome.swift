@@ -371,7 +371,7 @@ struct PlanAdherence {
     func deviationCaption(_ deviationKg: Double) -> String {
         let off = abs(deviationKg)
         guard off >= 0.05 else { return String(localized: "ровно по плану") }
-        let value = String(format: "%.1f", off)
+        let value = off.formatted(.number.precision(.fractionLength(1)))
         if direction == 0 {
             return String(format: deviationKg < 0
                           ? String(localized: "на %@ кг ниже плана")

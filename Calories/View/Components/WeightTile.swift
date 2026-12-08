@@ -30,6 +30,12 @@ struct WeightTile: View {
     let series: [Double]
     /// Показать «Взвеситься» вместо сдвига.
     let offersWeighIn: Bool
+    /// Строка под весом: где он относительно плана. Только в режиме
+    /// интуитивного питания — на обычном экране сравнения с планом нет.
+    var planNote: String? = nil
+    /// Показывать ли сам вес. В режиме интуитивного питания его уже показывает
+    /// коридор, и второе число рядом с первым только спорило бы с ним.
+    var showsWeight: Bool = true
     var imperial: Bool = false
     var onOpen: () -> Void
     var onWeighIn: () -> Void
@@ -37,7 +43,8 @@ struct WeightTile: View {
     private static let poundsPerKilogram = 2.20462
 
     private func mass(_ kg: Double) -> String {
-        String(format: "%.1f", imperial ? kg * Self.poundsPerKilogram : kg)
+        // С разделителем языка: «83,7», а не «83.7» рядом с «83,6» на кольце.
+        (imperial ? kg * Self.poundsPerKilogram : kg).formatted(.number.precision(.fractionLength(1)))
     }
 
     private var unit: String { String(localized: imperial ? "фунт" : "кг") }
@@ -48,7 +55,8 @@ struct WeightTile: View {
     /// были бы лишними: сам вес и так стоит крупно.
     private var changeText: String? {
         guard let change = weeklyChangePercent else { return nil }
-        return String(format: String(localized: "%@ в неделю"), String(format: "%+.1f%%", change))
+        return String(format: String(localized: "%@ в неделю"), (change / 100).formatted(
+            .percent.precision(.fractionLength(1)).sign(strategy: .always())))
     }
 
     var body: some View {
@@ -64,15 +72,29 @@ struct WeightTile: View {
                 header
                 // Не помещаются в строку — кнопка или сдвиг уходят под вес: так
                 // бывает с крупным системным шрифтом.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        weightLine
-                        weightNote
+                if showsWeight {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            weightLine
+                            weightNote
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            weightLine
+                            weightNote
+                        }
                     }
-                    VStack(alignment: .leading, spacing: 4) {
-                        weightLine
-                        weightNote
-                    }
+                }
+                // Без веса главная строка плитки — где он относительно плана.
+                if let planNote {
+                    Text(verbatim: planNote)
+                        .font(showsWeight ? .app(.caption) : .app(.subheadline, weight: .semibold))
+                        .foregroundStyle(showsWeight ? .secondary : .primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityIdentifier("weightTilePlanNote")
+                }
+                if !showsWeight {
+                    weightNote
                 }
             }
             // Ширину сначала получает колонка с весом, линии достаётся остаток.
